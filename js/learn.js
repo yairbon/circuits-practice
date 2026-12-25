@@ -59,7 +59,7 @@ const thmHTML=x=>{const g=x.cases.find(a=>a.ok),b=x.cases.find(a=>!a.ok);return 
   ${x.split?`<h4>לפי המקרה: ${rich(x.split.h)}</h4><dl class="split2">${x.split.r.map(a=>`<div><dt class="box">${rich(a.w)}</dt><dd class="box">${rich(a.r)}</dd></div>`).join('')}</dl>`:''}
   <h4>דוגמה תקינה</h4><p class="box exm ok">${rich(g.t)} <span class="mute">${rich(g.w)}</span></p><h4>כאן זה לא עובד</h4><p class="box exm no">${rich(b.t)} <span class="mute">${rich(b.w)}</span></p>
   <h4>איך כותבים בפתרון</h4><p class="box cite">${rich(x.cite)}</p><h4>מה לא צריך</h4><ul class="box">${x.no.map(a=>`<li><b>${rich(a.t)}.</b> ${rich(a.w)}</li>`).join('')}</ul><p class="mute">מקור: ${esc(x.src)}. הניסוח כאן מקוצר.</p></details>`};
-let tab='path';const openW=new Map();
+let tab='path';const WK=key('weeks'),openW=new Map();try{for(const [w,o] of JSON.parse(sessionStorage.getItem(WK))||[])openW.set(+w,!!o)}catch{}
 /** Every tab has an address, so Back returns to it; #/sheet opens the tab that was open last. */
 export function learn(c,to){
   if(to)tab=to;c.view.className='wide';
@@ -71,7 +71,7 @@ export function learn(c,to){
   c.view.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
     if(d.tab)location.replace('#/'+(d.tab==='sheet'?'formulas':d.tab))
     else if(d.week||d.q){const w=+d.week||c.byId[d.q].week,ids=c.qs.filter(q=>q.week===w).map(q=>q.id),P=S.state().progress;c.start(d.q?[d.q,...ids.filter(i=>i!==d.q&&!P[i])]:[...ids].sort((x,y)=>!!P[x]-!!P[y]),`שבוע ${w}`)}};
-  for(const t of c.view.querySelectorAll('details'))t.ontoggle=()=>{if(t.dataset.w)openW.set(+t.dataset.w,t.open);fitMath(t)};
+  for(const t of c.view.querySelectorAll('details'))t.ontoggle=()=>{if(t.dataset.w){openW.set(+t.dataset.w,t.open);try{sessionStorage.setItem(WK,JSON.stringify([...openW]))}catch{}}fitMath(t)};
 }
 
 /** The three ways to practise share one switch. */
@@ -186,10 +186,12 @@ export function exam(c,id){
       // Changing a score later corrects this attempt; it is not a new one.
       if(!X.log){X.log={};X.best=S.state().exams[id]?.best||0;X.had=l.map(x=>x[1].id).filter(i=>S.state().errors[i]?.status==='open');S.saveExam(id,s,100)}else S.saveExam(id,s,100,X.best);
       for(const [r,q,p] of l){const k=X.pt[r]/p,g=k===1?'good':k>=.5?'partial':'bad',was=X.log[r];if(g===was)continue;X.log[r]=g;if(g==='good'){if(was&&!X.had.includes(q.id))S.closeError(q.id)}else if(!was||was==='good')S.logError(q.id,'solve');S.grade(q.id,g);(X.rec??={})[r]=S.recordStep(q.id,'solve',k===1,X.rec[r])||X.rec[r]}c.due()}}
-    else if(('end' in d||'quit' in d||('close' in d&&left))&&!d.sure){d.sure=1;b.textContent='close' in d?'הניקוד שנתתם יימחק. לחיצה נוספת לאישור':'לחיצה נוספת לאישור';return}
+    else if(('end' in d||'quit' in d||('close' in d&&left))&&!d.sure){d.sure=1;b.textContent='close' in d?'למחוק את הניקוד? לחצו שוב':'לחיצה נוספת לאישור';return}
     else if('end' in d){X.done=true;top=true}
     else{X=null;keepX();location.hash='#/exam';return}
-    keepX();const y=scrollY;exam(c,id);fitMath(view);scrollTo(0,top?0:y);if(!e.detail)onto(view,d.p!=null?`[data-r="${d.r}"][data-p="${d.p}"]`:'h1')};
+    // The row of scores stays under the finger, also when the solution above it closes.
+    const row=()=>view.querySelector(`[data-r="${d.r}"]`).getBoundingClientRect().top,was=d.p!=null&&row();
+    keepX();const y=scrollY;exam(c,id);fitMath(view);scrollTo(0,top?0:y);if(d.p!=null)scrollBy(0,row()-was);if(!e.detail)onto(view,d.p!=null?`[data-r="${d.r}"][data-p="${d.p}"]`:'h1')};
   for(const t of view.querySelectorAll('details'))t.ontoggle=()=>{fitMath(t);if(t.open&&t.dataset.op)X.op=t.dataset.op};
 }
 function examList(c){

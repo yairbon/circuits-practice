@@ -212,7 +212,9 @@ function checkAnswers(q,A){
   if(!n)return toast('קודם מקלידים תשובה');
   if(A.miss&&!A.missed){A.missed=1;S.logError(q.id,'solve');S.recordStep(q.id,'solve',false)}
   if(q.check.every((_,i)=>A.res[i]?.ok)){A.steps=L.total(q);A.all=1;A.part=0;if(!proves(q)){A.graded=A.miss?'partial':'good';if(!A.miss)S.recordStep(q.id,'solve',true);mark(A,q.id,A.graded)}}
-  const y=scrollY;question(q.id);scrollTo(0,y);due();view.querySelector('.af.bad,.ans .say')?.scrollIntoView({block:'center'});
+  const y=scrollY,typing=document.activeElement?.dataset.ans;question(q.id);scrollTo(0,y);due();
+  if(typing!=null){const e=view.querySelector(`[data-ans="${typing}"]:not([readonly])`)||view.querySelector('.ans .say');if(e){if(!e.matches('input'))e.tabIndex=-1;e.focus({preventScroll:true})}}
+  view.querySelector('.af.bad,.ans .say')?.scrollIntoView({block:'center'});
 }
 /** Same main topic first, then most shared topics; unseen questions before seen ones. */
 function sim(q){const P=S.state().progress;return qs.filter(x=>x.id!==q.id&&x.topic===q.topic).map(x=>[x,x.topics.filter(t=>q.topics.includes(t)).length-(P[x.id]?2:0)+(x.source.type==='exam'?.5:0)]).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0])}
@@ -297,7 +299,8 @@ function route(){
   for(const l of document.querySelectorAll('#nav a'))l.getAttribute('href')==='#/'+tab?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current');
 }
 // Back returns to the place that was left; a tap on a link opens at the top.
-history.scrollRestoration='manual';const pos={};let here=location.hash,tapped=0;
+const YK=key('scroll');let back0={};try{back0=JSON.parse(sessionStorage.getItem(YK))||{}}catch{}
+history.scrollRestoration='manual';const pos={...back0.pos};if(back0.shown>30)shown=back0.shown;let here=location.hash,tapped=0;
 addEventListener('scroll',()=>{pos[here]=scrollY},{passive:true});
 addEventListener('hashchange',()=>{const back=Date.now()-tapped>700,h=$('#help');
   // Where the browser does not close a dialog on Back by itself, Back closes it and the page underneath stays.
@@ -318,15 +321,15 @@ addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lk')act('link'
 // The app often stays in memory overnight: the due badge and the home screen follow the date.
 let today=new Date().toDateString();document.addEventListener('visibilitychange',()=>{const d=new Date().toDateString();if(document.hidden||d===today)return;today=d;due();if(/^#?\/?$/.test(location.hash)||location.hash==='#/errors')route()});
 // Progress that was erased or imported in another tab shows here too, on the screens that only display it.
-addEventListener('storage',e=>{if((e.key===key('v1')||e.key===null)&&['','#/','#/errors','#/path'].includes(location.hash)&&!$('#help').open&&!document.activeElement?.matches('input,textarea')){const y=scrollY;route();due();scrollTo(0,y)}});
+let st;addEventListener('storage',e=>{if(e.key===null||e.key.startsWith(key('')))clearTimeout(st),st=setTimeout(()=>{if(['','#/','#/errors','#/path','#/sheet'].includes(location.hash)&&!$('#help').open&&!document.activeElement?.matches('input,textarea')){const y=scrollY;route();due();scrollTo(0,y)}},80)});
 // A reload returns to the same place.
-const YK=key('scroll');addEventListener('pagehide',()=>{try{sessionStorage.setItem(YK,JSON.stringify([location.hash,scrollY]))}catch{}});
+addEventListener('pagehide',()=>{try{sessionStorage.setItem(YK,JSON.stringify({h:location.hash,y:scrollY,pos,shown}))}catch{}});
 const ctx={view,start,pane:showHelp,badge,side,noPack,act:a=>act(a),due:()=>due(),/** Carry a drill answer into the full question, so it is not asked again. */
   seed(id,k,a){const q=byId[id],A=tries[id]={...structuredClone(NEW),id},o=k==='first'?q.first_step:q.trap;A[k]=o.answer;if(a!==o.answer){A.tried[k]=[a];A.shown[k]=1}keepTries()},topic:t=>start(applyFilter(qs,{...emptyFilter(),topics:[t]}).map(q=>q.id),TD[t].name),get qs(){return qs},get byId(){return byId},get TD(){return TD},get topics(){return topics},get G(){return G},get sheet(){return sheet},get meta(){return meta}};
 S.onSaveError(()=>toast('אין מקום פנוי במכשיר, ולכן ההתקדמות לא נשמרת. פנו מקום וייצאו גיבוי.'));
 try{meta=await (await fetch('data/meta.json')).json()}catch{}
 theme();use(await S.loadPack());route();due();
-try{const [h,y]=JSON.parse(sessionStorage.getItem(YK))||[];if(h===location.hash&&performance.getEntriesByType('navigation')[0]?.type!=='navigate')scrollTo(0,y)}catch{}
+if(back0.h===location.hash&&performance.getEntriesByType('navigation')[0]?.type!=='navigate')scrollTo(0,back0.y);
 if(qs.length&&meta.version&&ver!==meta.version)S.packKey().then(async k=>{if(k){use(await S.unlockPack(k));if(!live)route()}}).catch(()=>{});
 document.fonts?.ready.then(()=>{fitMath(view);refreshLab()});
 if(navigator.serviceWorker?.controller){let once;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!once&&!live&&!L.busy()){once=1;location.reload()}})}

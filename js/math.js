@@ -50,7 +50,7 @@ export function lines(t,level=1){
     cur+=k;if(k.trim()&&k!=='\\quad')last=k;
   }
   push(false);
-  return `\\begin{aligned}${out.map(([c,s])=>'&'+(c?'\\quad ':'')+s.replace(/^(\s|\\quad(?![a-zA-Z]))+|(\s|\\quad(?![a-zA-Z]))+$/g,'')).join('\\\\[4pt]')}\\end{aligned}`;
+  return `\\begin{aligned}${out.map(([c,s])=>'&'+(c?'\\quad ':'')+s.replace(/^(\\ |\s|\\quad(?![a-zA-Z]))+|(\\ |\s|\\quad(?![a-zA-Z]))+$/g,'')).join('\\\\[4pt]')}\\end{aligned}`;
 }
 /** A line may break between terms, but not inside open parentheses, unless the parentheses alone are wider than the line. */
 function hold(m,W){

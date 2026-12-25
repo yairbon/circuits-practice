@@ -15,7 +15,7 @@ const FR={'½':'(1/2)','⅓':'(1/3)','⅔':'(2/3)','¼':'(1/4)','¾':'(3/4)','�
 const SUP={'⁻':'-','⁺':'+','⁰':0,'¹':1,'²':2,'³':3,'⁴':4,'⁵':5,'⁶':6,'⁷':7,'⁸':8,'⁹':9};
 /** One spelling for superscripts, fraction characters and mixed numbers: 2½, 11 ⅔ and 11 2/3 are sums. */
 const norm=s=>s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[−–—‐‑]/g,'-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g,m=>'^('+[...m].map(c=>SUP[c]).join('')+')').replace(new RegExp(`(\\d+)\\s*([${FRS}])`,'g'),(_,n,c)=>`(${n}+${FR[c]})`).replace(new RegExp(`[${FRS}]`,'g'),c=>FR[c])
-  .replace(/(?<![\d.,^/])(\d+)\s+(\d+)\/(\d+)(?![\d.,])/g,(x,n,a,b)=>+a<+b?`(${n}+(${a}/${b}))`:x);
+  .replace(/(?<![\d.,^/])(\d+)\s+(\d+)\s*\/\s*(\d+)(?![\d.,])/g,(x,n,a,b)=>+a<+b?`(${n}+(${a}/${b}))`:x);
 function lex(s,vars){
   s=norm(s).replace(/[·×∙⋅•]/g,'*').replace(/[÷:⁄∕]/g,'/').replace(/π/g,'pi').replace(/√/g,'sqrt').replace(/[ωΩ]/g,'w').replace(/°/g,/sin|cos|tan|exp|e\s*\^/i.test(s)?'°':'').replace(/\*?\s*[uU]\(t\)/g,'(1)').replace(/α/g,'a').replace(/\*\*/g,'^').replace(/[[{]/g,'(').replace(/[\]}]/g,')');
   const out=[],push=x=>out.push({...x,sp:i>0&&/\s/.test(s[i-1])});let i=0;
@@ -43,9 +43,9 @@ export function parse(src,vars=[],tight=true,wide=false,open=true){
   const prod=()=>{let a=unary();for(;;){if(at('*')||at('/')){const o=t[p++].k;a={o,a,b:o==='/'?below():unary()}}else if(starts())a={o:'.',a,b:power()};else return a}};
   const unary=()=>{if(at('-')){p++;return{o:'neg',a:unary()}}if(at('+')){p++;return unary()}return power()};
   const expo=()=>{if(at('-')){p++;return{o:'neg',a:expo()}}if(at('+'))p++;let a=power();if(wide)for(;;){if(t[p]&&(t[p].k==='n'||t[p].k==='v'||t[p].k==='c'&&t[p].v!=='e'))a={o:'.',a,b:power()};else if(wide===2&&(at('*')||at('/'))&&t[p+1]?.k!=='f'&&t[p+1]?.v!=='e'){const o=t[p++].k;a={o,a,b:power()}}else return a}return a};
-  const power=()=>{let a=atom();if(at('°')){p++;a={o:'°',a}}if(at('∠')){p++;return{o:'∠',a,b:expo()}}if(at('^')){p++;return{o:'^',a,b:expo()}}return a};
+  const power=()=>{let a=atom();if(at('°')){p++;a={o:'°',a}}if(at('∠')){p++;return{o:'∠',a,b:expo()}}if(at('^')){p++;const w=wide;if(!(a.o==='c'&&a.v==='e')||at('('))wide=0;const b=expo();wide=w;return{o:'^',a,b}}return a};
   // sin 2x takes the whole product, sqrt 2 takes one factor.
-  const arg=f=>{if(at('(')||at('|')&&!bars)return atom();if(at('-')){p++;return{o:'neg',a:arg(f)}}let a=power();if(f!=='sqrt')while(t[p]&&'ncv'.includes(t[p].k))a={o:'.',a,b:power()};return a};
+  const arg=f=>{if(at('(')||at('|')&&!bars)return atom();if(at('-')){p++;return{o:'neg',a:arg(f)}}if(f==='sqrt'){const a=atom();if(at('^')){p++;return{o:'^',a,b:expo()}}return a}let a=power();if(f!=='sqrt')while(t[p]&&'ncv'.includes(t[p].k)&&t[p].v!=='e')a={o:'.',a,b:power()};return a};
   const atom=()=>{const x=t[p++];if(!x)throw new Bad('הביטוי נקטע באמצע.');
     if(x.k==='n')return{o:'n',v:x.v};if(x.k==='c'||x.k==='v')return{o:x.k,v:x.v};
     if(x.k==='('){const b=bars;bars=0;const a=sum();bars=b;need(')','חסר סוגר סוגר.');return{o:'()',a}}
@@ -79,13 +79,13 @@ const P=Math.PI,RATIO=[[-1,'הגודל נכון, אבל הסימן הפוך. ב�
 const turn=(a,b)=>{const d=((a.re-b.re)%360+540)%360-180;return Math.abs(a.im)<1e-9&&Math.abs(d)<=.6};
 /* A number may come with its name, its unit, thousands separators or a power of ten: V = 319 mA, 2,163.5, 3e-3. */
 const PRE={m:1e-3,'מילי':1e-3,'µ':1e-6,'μ':1e-6,u:1e-6,'מיקרו':1e-6,n:1e-9,p:1e-12,k:1e3,K:1e3,'קילו':1e3,M:1e6},
- UNIT={v:'V','וולט':'V',a:'A','אמפר':'A',w:'W','וואט':'W','ואט':'W',va:'VA',var:'VAR','ω':'Ω',ohm:'Ω','אוהם':'Ω',hz:'Hz','הרץ':'Hz',h:'H',f:'F',s:'s',sec:'s','rad/s':'rad/s','rad/sec':'rad/s',db:'dB','°':'°',deg:'°','מעלות':'°'},
- names=o=>Object.keys(o).sort((a,b)=>b.length-a.length).join('|'),NUM=RegExp(`^(.*[\\d)πij°.])\\s*(${names(PRE)})?\\s*(${names(UNIT)})$`,'i'),EXPR=/^(.*(?:[^\s*/^+-]\s+|\)))([mkµμ]?)([VAW])$/,BOX=RegExp(`\\s*\\[\\s*((?:${names(PRE)})?(?:${names(UNIT)}))\\s*\\]$`,'i'),
+ UNIT={v:'V',vrms:'V',arms:'A',volt:'V',volts:'V',amp:'A',amps:'A',watt:'W',watts:'W',ohms:'Ω','שניות':'s','שניה':'s','שנייה':'s','שנ׳':'s',seconds:'s',degrees:'°','דציבל':'dB','וולט':'V',a:'A','אמפר':'A',w:'W','וואט':'W','ואט':'W',va:'VA',var:'VAR','ω':'Ω',ohm:'Ω','אוהם':'Ω',hz:'Hz','הרץ':'Hz',h:'H',f:'F',s:'s',sec:'s','rad/s':'rad/s','rad/sec':'rad/s',db:'dB','°':'°',deg:'°','מעלות':'°'},
+ names=o=>Object.keys(o).sort((a,b)=>b.length-a.length).join('|'),NUM=RegExp(`^(.*[\\d)}\\]πij°.])\\s*(${names(PRE)})?\\s*(${names(UNIT)})$`,'i'),EXPR=/^(.*(?:[^\s*/^+-]\s+|[)}\]]))([mkµμ]?)([VAW])$/,BOX=RegExp(`\\s*\\[\\s*((?:${names(PRE)})?(?:${names(UNIT)}))\\s*\\]$`,'i'),
 // Thousands: 2,163 and 2,163,760.5. A leading zero, or a group that is not three digits, is a decimal comma.
 THOU=/(?<![\d.,])[1-9]\d{0,2}(,\d{3})+(\.\d+)?(?![\d,])/g;
 /** {l: the ways to read the text, k: the factor of the unit, u: the unit}. */
 function clean(src,f){
-  let s=norm(src.replace(/^.*[=≈]/s,'')).trim().replace(/[.,;]$/,'').trim().replace(BOX,' $1'),k=1,u='';const num=!f.v?.length;let m=s.match(num?NUM:EXPR);
+  let s=norm(src.replace(/log_?(10|₁₀)(?=\s*[(|])/gi,'log').replace(/(\d)\s*x\s*(?=10\s*[\^⁰¹²³⁴⁵⁶⁷⁸⁹⁻])/gi,'$1*').replace(/[º˚∘]/g,'°').replace(/\s*[,;]?\s*\(?\s*(עבור|לכל|for)?\s*t\s*(>=|[>≥])\s*0\s*\)?\s*$/i,'').replace(/^.*[=≈~]/s,'')).trim().replace(/[.,;]$/,'').trim().replace(BOX,' $1'),k=1,u='';const num=!f.v?.length;let m=s.match(num?NUM:EXPR);
   if(num&&m&&UNIT[m[3].toLowerCase()]==='°'&&/∠|sin|cos|tan|e\s*\^/i.test(m[1]))m=null;
   if(m&&(num||!f.v.includes(m[3].toLowerCase()))){
     const id=UNIT[m[3].toLowerCase()],w=(f.l||'').match(/\\mathrm\s*\{?([^}$]+)|\\Omega/g)?.at(-1).replace(/\\mathrm|[\s{]/g,'').replace('\\Omega','Ω')||(f.deg?'°':/בשניות/.test(f.l||'')?'s':'');
@@ -113,11 +113,13 @@ export function check(src,f){
   }
   const {n,u}=reads[0],say=(h,m=n,soft)=>({ok:false,tex:out(m),hint:h,soft});
   if(point&&right(val(parse(point,V))))return say('הפסיק נקרא כאן כמפריד אלפים. אם התכוונתם לשבר עשרוני, כתבו נקודה, למשל $1.234$.',n,true);
-  if(/\^\s*[-+]?[^()]*[*/]/.test(l)){const m=parse(l,V,true,2),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את כל המעריך בסוגריים, למשל $e^{(-t/2)}$. בלי סוגריים החילוק והכפל לא נכנסים למעריך.',n,true)}
+  if(/\^\s*[-+]?[^()]*[*/]/.test(l))for(const [a,b] of [[true,true],[true,false],[false,true]]){const m=parse(l,V,a,2,b),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את כל המעריך בסוגריים, למשל $e^{(-t/2)}$. בלי סוגריים החילוק והכפל לא נכנסים למעריך.',n,true)}
+  const round=l.replace(/(sin|cos|tan)\s*(\d*\.?\d*\s*\*?\s*[a-z]\s*\/\s*\d+|\d*\.?\d+\s*\*\s*[a-z])/gi,'$1($2)');
+  if(round!==l){const m=parse(round,V),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את מה שבתוך הסינוס או הקוסינוס בסוגריים, למשל $\\cos(2t)$.',n,true)}
   if(!fine(u))return say('הביטוי לא מוגדר באחת הנקודות שבדקתי. בדקו חלוקה באפס.');
   for(const [e,h] of f.h||[]){const w=vals(parse(e,V,false),f),m=reads.find(x=>fine(x.u)&&same(x.u,w));if(m)return say(h,m.n)}
   if(vague)return say('לא ברור אם ה־$e$ כאן הוא חזקה של 10 או הבסיס $e$. כתבו $10^{3}$ או $e^{(-3t)}$.',n,true);
-  if(same(u,c,4e-2))return say('קרוב מאוד, אבל לא מדויק. כתבו ביטוי מדויק או יותר ספרות.',n,true);
+  if(reads.some(x=>fine(x.u)&&same(x.u,c,4e-2)))return say('קרוב מאוד, אבל לא מדויק. כתבו ביטוי מדויק או יותר ספרות.',n,true);
   if(c.some(z=>abs(z)<1e-9))return say(null);
   for(const [k,h] of RATIO)if(same(u,c.map(z=>mul(C(k),z))))return say(h);
   if(c.some(z=>Math.abs(z.im)>1e-6)&&same(u,c.map(z=>C(z.re,-z.im))))return say('הסימן של $j$ הפוך. בדקו: סליל הוא $+j\\omega L$ וקבל הוא $\\frac1{j\\omega C}=-\\frac j{\\omega C}$.');
