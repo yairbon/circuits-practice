@@ -6,7 +6,7 @@ export function tex(s,display=false){
 }
 export function rich(s){
   return String(s??'').split(/(\$\$[\s\S]+?\$\$|\$[^$]+?\$)/).map((p,i)=>{
-    if(i%2) return p.startsWith('$$')?`<span class="md" dir="ltr" tabindex="0" data-t="${esc(p.slice(2,-2))}">${tex(p.slice(2,-2),true)}</span>`:`<span class="m" dir="ltr">${tex(p.slice(1,-1))}</span>`;
+    if(i%2) return p.startsWith('$$')?`<span class="md" dir="ltr" tabindex="0" data-t="${esc(p.slice(2,-2))}">${tex(p.slice(2,-2),true)}</span>`:`<span class="m" dir="ltr">${tex(p.slice(1,-1).replace(/,\s*(?=\\(?:[ ;]|quad))/g,',\\allowbreak'))}</span>`;
     return (i?esc(p).replace(/^[.,:;!?)\]]/,'\u2060$&'):esc(p)).replace(/(\S) +(?=\*\*(?:[א-ו]|\d)\.)/g,'$1\n').replace(/^ (?=\*\*(?:[א-ו]|\d)\.)/,i?'\n':'').replace(/\n/g,'<br>');
   }).join('').replace(/\*\*([\s\S]+?)\*\*/g,'<b>$1</b>');
 }
@@ -52,9 +52,15 @@ export function lines(t,level=1){
   push(false);
   return `\\begin{aligned}${out.map(([c,s])=>'&'+(c?'\\quad ':'')+s.replace(/^(\\ |\s|\\quad(?![a-zA-Z]))+|(\\ |\s|\\quad(?![a-zA-Z]))+$/g,'')).join('\\\\[4pt]')}\\end{aligned}`;
 }
+/** A list such as R_1=15, R_2=12 breaks after a comma, never between a name and its value. */
+function items(h,W){
+  const l=[[]];for(const b of [...h.children]){l.at(-1).push(b);if(/,[\s\u200b]*$/.test(b.textContent))l.push([])}
+  if(l.length<2)return;
+  for(const g of l)if(g.length>1){const s=document.createElement('span');s.className='held';g[0].before(s);s.append(...g);if(s.getBoundingClientRect().width>W)s.replaceWith(...g)}
+}
 /** A line may break between terms, but not inside open parentheses, unless the parentheses alone are wider than the line. */
 function hold(m,W){
-  const h=m.querySelector('.katex-html');if(!h||h.dataset.held)return;h.dataset.held=1;let d=0,run=null,last=null;
+  const h=m.querySelector('.katex-html');if(!h||h.dataset.held)return;h.dataset.held=1;items(h,W);let d=0,run=null,last=null;
   for(const b of [...h.children]){
     if(d>0&&!run){run=document.createElement('span');run.className='held';last.before(run);run.append(last)}
     if(run)run.append(b);
@@ -71,7 +77,7 @@ export function fitMath(root){
   // Short formulas stay on one line; a long one may break between terms, and scrolls only if one term is too wide.
   for(const x of l)x.m.classList.add('nb');
   for(const x of l)x.w=width(x.m);
-  for(const x of l)if(x.w>x.W*.6){x.m.classList.remove('nb');if(x.w>x.W)hold(x.m,x.W)}
+  for(const x of l)if(x.w>x.W*.6){x.m.classList.remove('nb');if(x.w>x.W||x.m.textContent.includes(','))hold(x.m,x.W)}
   for(const x of l)x.w=width(x.m);
   l=l.filter(x=>x.w>x.W);
   for(const x of l)x.m.style.fontSize=`${Math.max(76,Math.floor(97*x.W/x.w))}%`;

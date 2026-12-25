@@ -56,7 +56,7 @@ const at=(o,k)=>o&&k in o?o[k+'At']??o.updatedAt:-1;
 const flat=o=>JSON.stringify(Object.entries(o||{}).sort(([a],[b])=>a<b?-1:1));
 const join={steps:(a,b)=>{const o={updatedAt:Math.max(a.updatedAt,b.updatedAt)};for(const k of ['first','trap','solve']){const s=at(b,k)>at(a,k)?b:a;if(k in s){o[k]=s[k];o[k+'At']=at(s,k)}}return o},
   errors:(a,b)=>{const [n,o]=b.updatedAt>a.updatedAt?[b,a]:[a,b];return {...n,kinds:n.status==='open'&&o.status==='open'?[...new Set([...n.kinds,...o.kinds])]:n.kinds,note:n.note||o.note||''}},
-  exams:(a,b)=>({...(b.updatedAt>a.updatedAt?b:a),best:Math.max(a.best??0,b.best??0),...(b.best!==a.best&&{other:Math.max(a.other??0,b.best??0)}),n:Math.max(a.n||0,b.n||0)})};
+  exams:(a,b)=>({...(b.updatedAt>a.updatedAt?b:a),best:Math.max(a.best??0,b.best??0),...(flat(a)!==flat(b)&&{other:Math.max(a.other??0,b.best??0)}),n:Math.max(a.n||0,b.n||0)})};
 export function importData(d){
   if(d?.kind!==PROGRESS||d.course!==COURSE.id||d.version!==1||typeof d.errors!=='object'||typeof d.progress!=='object') throw Error('format');
   let n=0;

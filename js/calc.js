@@ -42,10 +42,12 @@ export function parse(src,vars=[],tight=true,wide=false,open=true){
   const below=()=>{let a=unary();if(tight)while(sticks())a={o:'.',a,b:power()};return a};
   const prod=()=>{let a=unary();for(;;){if(at('*')||at('/')){const o=t[p++].k;a={o,a,b:o==='/'?below():unary()}}else if(starts())a={o:'.',a,b:power()};else return a}};
   const unary=()=>{if(at('-')){p++;return{o:'neg',a:unary()}}if(at('+')){p++;return unary()}return power()};
-  const expo=()=>{if(at('-')){p++;return{o:'neg',a:expo()}}if(at('+'))p++;let a=power();if(wide)for(;;){if(t[p]&&!(t[p].sp&&a.o!=='n')&&(t[p].k==='n'||t[p].k==='v'||t[p].k==='c'&&t[p].v!=='e'))a={o:'.',a,b:power()};else if(wide===2&&(at('*')||at('/'))&&t[p+1]?.k!=='f'&&t[p+1]?.v!=='e'){const o=t[p++].k;a={o,a,b:power()}}else return a}return a};
+  // A variable that already appeared since q starts a new factor: e^3tt^2 is e^(3t)·t^2.
+  const again=q=>t[p].k==='v'&&t.slice(q,p).some(x=>x.k==='v'&&x.v===t[p].v);
+  const expo=()=>{if(at('-')){p++;return{o:'neg',a:expo()}}if(at('+'))p++;const q=p;let a=power();if(wide)for(;;){if(t[p]&&!again(q)&&!(t[p].sp&&a.o!=='n')&&(t[p].k==='n'||t[p].k==='v'||t[p].k==='c'&&t[p].v!=='e'))a={o:'.',a,b:power()};else if(wide===2&&(at('*')||at('/'))&&t[p+1]?.k!=='f'&&t[p+1]?.v!=='e'){const o=t[p++].k;a={o,a,b:power()}}else return a}return a};
   const power=()=>{let a=atom();if(at('°')){p++;a={o:'°',a}}if(at('∠')){p++;return{o:'∠',a,b:expo()}}if(at('^')){p++;const w=wide;if(!(a.o==='c'&&a.v==='e')||at('('))wide=0;const b=expo();wide=w;return{o:'^',a,b}}return a};
   // sin 2x takes the whole product, sqrt 2 takes one factor.
-  const arg=f=>{if(at('(')||at('|')&&!bars)return atom();if(at('-')){p++;return{o:'neg',a:arg(f)}}if(f==='sqrt'){const a=atom();if(at('^')){p++;return{o:'^',a,b:expo()}}return a}let a=power();if(f!=='sqrt')while(t[p]&&'ncv'.includes(t[p].k)&&t[p].v!=='e')a={o:'.',a,b:power()};return a};
+  const arg=f=>{if(at('(')||at('|')&&!bars)return atom();if(at('-')){p++;return{o:'neg',a:arg(f)}}if(f==='sqrt'){const a=atom();if(at('^')){p++;return{o:'^',a,b:expo()}}return a}const q=p;let a=power();if(f!=='sqrt')while(t[p]&&!again(q)&&'ncv'.includes(t[p].k)&&t[p].v!=='e')a={o:'.',a,b:power()};return a};
   const atom=()=>{const x=t[p++];if(!x)throw new Bad('הביטוי נקטע באמצע.');
     if(x.k==='n')return{o:'n',v:x.v};if(x.k==='c'||x.k==='v')return{o:x.k,v:x.v};
     if(x.k==='('){const b=bars;bars=0;const a=sum();bars=b;need(')','חסר סוגר סוגר.');return{o:'()',a}}
@@ -86,7 +88,7 @@ THOU=/(?<![\d.,])[1-9]\d{0,2}(,\d{3})+(\.\d+)?(?![\d,])/g;
 /** {l: the ways to read the text, k: the factor of the unit, u: the unit}. */
 function clean(src,f){
   if(!f.v?.length)src=src.replace(/\(\s*([^()\d]+?)\s*\)\s*$/,(x,y)=>UNIT[y.toLowerCase()]?' '+y:x);
-  let s=norm(src.replace(/log_?(10|₁₀)(?=\s*[(|]|\s+[\d.])/gi,'log').replace(/(\d)\s*x\s*(?=10\s*[\^⁰¹²³⁴⁵⁶⁷⁸⁹⁻])/gi,'$1*').replace(/[º˚∘]/g,'°').replace(/\s*[,;]?\s*[([]?\s*(עבור|לכל|כאשר|for|when)?\s*(?:t\s*(?:>=|=>|[>≥])\s*[\d.]+|[\d.]+\s*(?:<=|[<≤])\s*t(?:\s*(?:<=|[<≤])\s*[\d.]+)?)\s*[)\]]?\s*\.?\s*$/i,'').replace(/^.*[=≈~]/s,'')).trim().replace(/[.,;]$/,'').trim().replace(BOX,' $1'),k=1,u='';const num=!f.v?.length;let m=s.match(num?NUM:EXPR);
+  let s=norm(src.replace(/log_?(10|₁₀)(?=\s*[(|]|\s+[\d.])/gi,'log').replace(/(\d)\s*x\s*(?=10\s*[\^⁰¹²³⁴⁵⁶⁷⁸⁹⁻])/gi,'$1*').replace(/[º˚∘]/g,'°').replace(/\s*[,;]?\s*[([]?\s*(עבור|לכל|כאשר|for|when)?\s*(?:t\s*(?:>=|=>|[>≥])\s*[\d.]+|[\d.]+\s*(?:<=|[<≤])\s*t(?:\s*(?:<=|[<≤])\s*[\d.]+)?)\s*[)\]]?\s*\.?\s*$/i,'').replace(/^.*(?:(?<![<>])=(?![<>])|[≈~])/s,'')).trim().replace(/[.,;]$/,'').trim().replace(BOX,' $1'),k=1,u='';const num=!f.v?.length;let m=s.match(num?NUM:EXPR);
   if(num&&m&&UNIT[m[3].toLowerCase()]==='°'&&/∠|sin|cos|tan|e\s*\^/i.test(m[1]))m=null;
   if(m&&(num||!f.v.includes(m[3].toLowerCase()))){
     const id=UNIT[m[3].toLowerCase()],w=(f.l||'').match(/\\mathrm\s*\{?([^}$]+)|\\Omega/g)?.at(-1).replace(/\\mathrm|[\s{]/g,'').replace('\\Omega','Ω')||(f.deg?'°':/בשניות/.test(f.l||'')?'s':'');
@@ -100,14 +102,16 @@ function clean(src,f){
   return {l:t,point:t===s||/,\d{3},/.test(s)?null:s,vague:!num&&/\de[-+]?\d/i.test(src),k,u};
 }
 const unitTex=u=>!u?'':u==='°'?'^{\\circ}':u.endsWith('Ω')?`\\,\\mathrm{${u.slice(0,-1).replace(/[µμ]/,'\\mu ')}}\\Omega`:`\\,\\mathrm{${u.replace(/[µμ]/,'\\mu ')}}`;
+/** 3/2t and q/p t are read as a fraction times t. */
+const loose=(l,V)=>RegExp(`\\d\\s*/\\s*\\d+(\\.\\d+)?\\s*[(${V.join('')}]|[a-z]\\s*/\\s*[a-z]\\s+[(${V.join('')}]`,'i').test(l);
 /** How the text is understood, for the preview. */
-export const show=(src,f)=>{const {l,u}=clean(src,f),V=f.v||[],frac=RegExp(`\\d\\s*/\\s*\\d+(\\.\\d+)?\\s*[(${V.join('')}]`,'i').test(l);return toTex(parse(l,V,!frac,1))+unitTex(u)};
+export const show=(src,f)=>{const {l,u}=clean(src,f),V=f.v||[];return toTex(parse(l,V,!loose(l,V),1))+unitTex(u)};
 /** Returns {ok,tex,hint,soft}. soft: a remark on the way it is written, not a mistake. Throws Bad when the text is not an expression. */
 export function check(src,f){
   T=f.v?.length?5e-3:1e-2;
   const V=f.v||[],c=vals(parse(f.e,V,false),f),reads=[],{l,point,vague,k:K,u:U}=clean(src,f),val=n=>vals(n,f).map(z=>mul(C(K),z)),out=n=>toTex(n)+unitTex(U);
   const right=u=>fine(u)&&(same(u,c)||f.deg&&turn(u[0],c[0])||f.pm&&same(u,c.map(neg)));
-  for(const [tight,wide,open] of [[true,1],[false,1],[true,1,false],[true,0],[false,0],[true,0,false]]){
+  for(const [tight,wide,open] of (loose(l,V)?[[false,1],[true,1],[true,1,false],[false,0],[true,0],[true,0,false]]:[[true,1],[false,1],[true,1,false],[true,0],[false,0],[true,0,false]])){
     const n=parse(l,V,tight,wide,open),u=val(n);
     if(right(u))return{ok:true,tex:out(n)};
     reads.push({n,u});
@@ -115,7 +119,7 @@ export function check(src,f){
   const {n,u}=reads[0],say=(h,m=n,soft)=>({ok:false,tex:out(m),hint:h,soft});
   if(point&&right(val(parse(point,V))))return say('הפסיק נקרא כאן כמפריד אלפים. אם התכוונתם לשבר עשרוני, כתבו נקודה, למשל $1.234$.',n,true);
   if(/\^\s*[-+]?[^()]*[*/]/.test(l))for(const [a,b] of [[true,true],[true,false],[false,true]]){const m=parse(l,V,a,2,b),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את כל המעריך בסוגריים, למשל $e^{(-t/2)}$. בלי סוגריים החילוק והכפל לא נכנסים למעריך.',n,true)}
-  const round=l.replace(/(log)\s*(\d*\.?\d+\s*\/\s*\d+)/gi,'$1($2)').replace(/(sin|cos|tan)\s*(\d*\.?\d*\s*\*?\s*[a-z]\s*\/\s*\d+|\d*\.?\d+\s*\*\s*[a-z])/gi,'$1($2)');
+  const round=l.replace(/(log|√|sqrt)\s*(\d*\.?\d+\s*\/\s*\d*\.?\d+)/gi,'$1($2)').replace(/(sin|cos|tan)\s*(\d*\.?\d*\s*\*?\s*[a-z]\s*\/\s*\d+|\d*\.?\d+\s*\*\s*[a-z])/gi,'$1($2)');
   if(round!==l){const m=parse(round,V),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את מה שבתוך הפונקציה בסוגריים, למשל $\\cos(2t)$.',n,true)}
   if(!fine(u))return say('הביטוי לא מוגדר באחת הנקודות שבדקתי. בדקו חלוקה באפס.');
   for(const [e,h] of f.h||[]){const w=vals(parse(e,V,false),f),m=reads.find(x=>fine(x.u)&&same(x.u,w));if(m)return say(h,m.n)}
