@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>טעינת השאלות</title>
+<style>body{font:18px/1.6 system-ui;background:#eeedf2;color:#262334;padding:24px}</style></head>
+<body><p id="m">מכין את האפליקציה וטוען את השאלות.</p>
+<script>
+// Clears any older offline copy first, so the personal link always opens the current version.
+(async()=>{
+  const k=location.hash.slice(1);history.replaceState(null,'','open.html');
+  try{
+    // HEAD passes by the service worker, so the old offline copy is removed only when the network really answers.
+    if(!(await fetch('js/app.js',{method:'HEAD',cache:'no-store'})).ok)throw 0;
+    for(const r of await navigator.serviceWorker?.getRegistrations()??[]) if(r.scope===new URL('./',location).href) await r.unregister();
+    for(const c of await caches.keys()) if(c.startsWith('course:circuits:')) await caches.delete(c);
+    await Promise.all(['./','index.html','css/app.css','data/meta.json','sw.js',...['app','store','learn','calc','fig','filter','math','labs','plot','circ','course','sys'].map(f=>`js/${f}.js`)].map(f=>fetch(f,{cache:'reload'})));
+    location.replace('./#/unlock/'+k);
+  }catch{document.getElementById('m').textContent='אין חיבור לרשת. התחברו ופתחו שוב את הקישור.'}
+})();
+</script></body></html>
