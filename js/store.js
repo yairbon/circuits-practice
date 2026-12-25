@@ -29,10 +29,12 @@ export function setExam(v){setSetting('exam',v);const now=Date.now();for(const e
 /** grade: good | partial | bad. A good answer on an open error moves it 1, 3, 7, 16 days ahead, then resolves it. */
 export function grade(id,g){
   const now=Date.now(),p=S.progress[id]||{n:0};S.progress[id]={n:p.n+1,last:g,updatedAt:now};
-  const e=S.errors[id];
-  if(g==='good'&&e?.status==='open'&&daysTo(e.due,now)<=0){e.step++;e.updatedAt=now;if(e.step>=GAPS.length)e.status='resolved';else e.due=plan(now,GAPS[e.step])}
+  if(g==='good')advance(S.errors[id],now);
   save();
 }
+const advance=(e,now)=>{if(e?.status==='open'&&daysTo(e.due,now)<=0){e.step++;e.updatedAt=now;if(e.step>=GAPS.length)e.status='resolved';else e.due=plan(now,GAPS[e.step])}};
+/** A review of the failed stages alone moves the mistake on, but says nothing about solving the whole question. */
+export function review(id,good){if(good){advance(S.errors[id],Date.now());save()}}
 /** First attempt of each stage, for the weakness map. Only an attempt on another day, or a corrected score (fix), replaces it. Returns whether it was written. */
 export function recordStep(id,k,good,fix){const now=Date.now(),o=S.steps[id];if(!fix&&o&&k in o&&new Date(o[k+'At']??o.updatedAt).toDateString()===new Date(now).toDateString())return false;S.steps[id]={...o,[k]:good?1:0,[k+'At']:now,updatedAt:now};save();return true}
 /** best: the record before this attempt, given when its score is corrected. other: the record of another device, which a correction here must not lower. */

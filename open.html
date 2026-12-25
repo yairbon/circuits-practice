@@ -4,15 +4,17 @@
 <body><p id="m">מכין את האפליקציה וטוען את השאלות.</p>
 <script>
 // Clears any older offline copy first, so the personal link always opens the current version.
-(async()=>{
-  const k=location.hash.slice(1);history.replaceState(null,'','open.html');
+const k=location.hash.slice(1),m=document.getElementById('m'),said=m.textContent;history.replaceState(null,'','open.html');
+async function open(){
+  m.textContent=said;
   try{
     // HEAD passes by the service worker, so the old offline copy is removed only when the network really answers.
     if(!(await fetch('js/app.js',{method:'HEAD',cache:'no-store'})).ok)throw 0;
     for(const r of await navigator.serviceWorker?.getRegistrations()??[]) if(r.scope===new URL('./',location).href) await r.unregister();
     for(const c of await caches.keys()) if(c.startsWith('course:circuits:')) await caches.delete(c);
-    await Promise.all(['./','index.html','css/app.css','data/meta.json','sw.js',...['app','store','learn','calc','fig','filter','math','labs','plot','circ','course','sys'].map(f=>`js/${f}.js`)].map(f=>fetch(f,{cache:'reload'})));
+    await Promise.all(['./','index.html','css/app.css','data/meta.json','sw.js',...['app','store','learn','calc','fig','filter','math','labs','method','net','plot','circ','course','sys'].map(f=>`js/${f}.js`)].map(f=>fetch(f,{cache:'reload'})));
     location.replace('./#/unlock/'+k);
-  }catch{document.getElementById('m').textContent='אין חיבור לרשת. התחברו ופתחו שוב את הקישור.'}
-})();
+  }catch{m.innerHTML='<b>אין חיבור לרשת, ולכן הקישור האישי לא נטען.</b><br>כשהחיבור יחזור הטעינה תתחיל מעצמה, כל עוד הדף הזה פתוח. אם השאלות כבר נטענו במכשיר הזה, הן זמינות גם עכשיו.<br><a href="./">לאפליקציה</a>'}
+}
+addEventListener('online',open);open();
 </script></body></html>

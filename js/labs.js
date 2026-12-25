@@ -77,7 +77,7 @@ function bode(root){
   <div id="ck2" class="row"><button class="btn main" id="ck">בדיקה</button><button class="btn" id="nx">מערכת אחרת</button><button class="btn text" id="sl">הצגת הפתרון</button></div><div id="an" aria-live="polite"></div><p id="r" class="read"></p>
   <div id="ask">${ask('מעבירים את האפס מצד שמאל לצד ימין של המישור, באותו תדר ברך. מה משתנה?',`גרף ההגבר לא משתנה בכלל, כי ${L('|1-j\\omega/a|=|1+j\\omega/a|')}. רק הפאזה משתנה: במקום לעלות ב־90° היא יורדת ב־90°.`)}</div></div></div>`;
   const xt=[-1,0,1,2,3,4].map(v=>[v,v===-1?'0.1':SUP[v]]),$=$$(root),P=new Plot($('c'),{x:[-1,4],y:[-80,60],h:230,xt,yt:[-60,-40,-20,20,40]}),F=new Plot($('f'),{x:[-1,4],y:[-200,110],h:170,xt,yt:[-180,-90,90]});
-  let mode='see',goal=null,rhp=false;const K=['k','o','z','p','q'];
+  let mode='see',goal=null,rhp=false,told=false;const K=['k','o','z','p','q'];
   const get=()=>{const v=Object.fromEntries(K.map(k=>[k,+$(k).value]));return {k:10**(v.k/20),at0:v.o,z:[10**v.z*(rhp?-1:1)],p:[10**v.p,10**v.q],v}};
   const draw=()=>{const g=get(),t=w=>fx(w,w<1?2:w<10?1:0);$('ko').textContent=g.v.k;$('oo').textContent=g.at0<0?'קוטב':g.at0>0?'אפס':'אין';$('zo').textContent=t(10**g.v.z);$('po').textContent=t(10**g.v.p);$('qo').textContent=t(10**g.v.q);
     const G=goal&&mode==='ch';let lo=-80,hi=60;for(let x=-1;x<=4;x+=.1)for(const s of G?[g,goal]:[g]){const v=M.asym(s,10**x)[0];lo=Math.min(lo,v-5);hi=Math.max(hi,v+8)}
@@ -87,13 +87,13 @@ function bode(root){
     $('ph').hidden=$('ask').hidden=$('rh').hidden=G;$('ck2').hidden=!G;$('lg').innerHTML=G?lg('--freq','המטרה')+lg('--time','המערכת שלכם','d'):lg('--time','הגרף האמיתי')+lg('--freq','האסימפטוטות','d');
     $('eq').innerHTML=G?'הזיזו את המחוונים עד שהקו המקווקו יושב על הגרף הכתום.':L(`G(s)=K${g.at0>0?'s':g.at0<0?'\\frac1s':''}\\frac{1${rhp?'-':'+'}\\frac s{${t(10**g.v.z)}}}{\\left(1+\\frac s{${t(10**g.v.p)}}\\right)\\left(1+\\frac s{${t(10**g.v.q)}}\\right)}`).replace(/−/g,'-');
     $('r').innerHTML=G?'':`<span>השיפוע בסוף: ${N(fx(20*(g.at0-1),0))} dB לדקדה</span>`};
-  const neu=()=>{const c=[-.5,0,.5,1,1.5,2,2.5,3];let z,p,q;do{[z,p,q]=[pick(c),pick(c),pick(c)]}while(p>q||abs(z-p)<.9||abs(z-q)<.9||abs(p-q)<.9);goal={v:{k:pick([-10,0,10,20,30]),o:pick([-1,0,1]),z,p,q}};Object.assign(goal,{k:10**(goal.v.k/20),at0:goal.v.o,z:[10**z],p:[10**p,10**q]});$('an').innerHTML='';for(const k of K)$(k).value={k:0,o:0,z:3,p:1,q:2}[k];draw()};
+  const neu=()=>{told=false;const c=[-.5,0,.5,1,1.5,2,2.5,3];let z,p,q;do{[z,p,q]=[pick(c),pick(c),pick(c)]}while(p>q||abs(z-p)<.9||abs(z-q)<.9||abs(p-q)<.9);goal={v:{k:pick([-10,0,10,20,30]),o:pick([-1,0,1]),z,p,q}};Object.assign(goal,{k:10**(goal.v.k/20),at0:goal.v.o,z:[10**z],p:[10**p,10**q]});$('an').innerHTML='';for(const k of K)$(k).value={k:0,o:0,z:3,p:1,q:2}[k];draw()};
   for(const k of K)$(k).oninput=()=>{$('an').innerHTML='';draw()};$('zr').onclick=()=>{rhp=!rhp;$('zr').setAttribute('aria-pressed',rhp);draw()};
   onSeg(root,'mode',k=>{mode=k;rhp=false;$('zr').setAttribute('aria-pressed',false);if(k==='ch')neu();else{$('an').innerHTML='';draw()}});
-  $('nx').onclick=neu;$('sl').onclick=()=>{for(const k of K)$(k).value=goal.v[k];draw();$('an').innerHTML='<p class="say">כך נראית המערכת. קוראים אותה משמאל לימין: שיפוע התחלתי, גובה, ואז שינוי השיפוע בכל ברך.</p>'};
+  $('nx').onclick=neu;$('sl').onclick=()=>{told=true;for(const k of K)$(k).value=goal.v[k];draw();$('an').innerHTML='<p class="say">כך נראית המערכת. קוראים אותה משמאל לימין: שיפוע התחלתי, גובה, ואז שינוי השיפוע בכל ברך.</p>'};
   $('ck').onclick=()=>{const g=get();let e=0,at=0;for(let x=-1;x<=4;x+=.1){const d=abs(M.asym(g,10**x)[0]-M.asym(goal,10**x)[0]);if(d>e){e=d;at=x}}
     const tip=g.at0!==goal.at0?'השיפוע ההתחלתי, לפני כל הברכים, לא מתאים.':abs(M.asym(g,.1)[0]-M.asym(goal,.1)[0])>1.5?'השיפוע ההתחלתי נכון, אבל הגובה לא. שנו את K.':`ההפרש הגדול ביותר הוא ${N(fx(e,0))} dB, סביב התדר ${N(fx(10**at,at<1?1:0))}. בדקו את תדרי הברך.`;
-    $('an').innerHTML=`<p class="say ${e<=1.5?'ok':'bad'}">${e<=1.5?'נכון. זיהיתם את המערכת מתוך הגרף.':tip}</p>`};
+    $('an').innerHTML=`<p class="say ${e>1.5?'bad':told?'':'ok'}">${e>1.5?tip:told?'זו המערכת מהפתרון שהוצג, ולכן זה לא נחשב זיהוי. לחצו „מערכת אחרת” ונסו לזהות לבד.':'נכון. זיהיתם את המערכת מתוך הגרף.'}</p>`};
   wire(root);draw();redraw=draw;
 }
 function poles(root){

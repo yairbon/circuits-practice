@@ -10,12 +10,16 @@ export function tapWeek(f,w){
   }
   return {...f,weeks:f.weeks.includes(w)?f.weeks.filter(x=>x!==w):[...f.weeks,w].sort((a,b)=>a-b)};
 }
-export function applyFilter(qs,f,{progress={},errors={}}={}){
-  const has=(l,v)=>!l.length||l.includes(v), norm=s=>s.toLowerCase().replace(/['"׳״’]/g,''),t=norm(f.text.trim());
+const norm=s=>s.toLowerCase().replace(/['"׳״’`]/g,'').replace(/[-־‐-―_/,.:;()]+/g,' ');
+/** Every typed word has to appear, in any order. A hyphen and a maqaf are the same as a space, and a leading ה may be missing in the text. */
+export function matcher(text){const w=norm(text).split(/\s+/).filter(Boolean);return s=>{const h=norm(s);return w.every(x=>h.includes(x)||x.length>4&&x[0]==='ה'&&h.includes(x.slice(1)))}}
+/** names(q): the topics and theorems a question belongs to, so that they can be searched too. */
+export function applyFilter(qs,f,{progress={},errors={},names=()=>''}={}){
+  const has=(l,v)=>!l.length||l.includes(v),t=f.text.trim()&&matcher(f.text);
   return qs.filter(q=>has(f.weeks,q.week)&&has(f.arch,q.exam_archetype)&&has(f.src,q.source.type)
     &&(!f.topics.length||q.topics.some(x=>f.topics.includes(x)))
     &&(!f.high||q.exam_frequency==='high')
     &&(f.status==='all'||(f.status==='new'?!progress[q.id]:errors[q.id]?.status==='open'))
-    &&(!t||norm(q.title+' '+q.source.label+' '+q.body+' '+q.id).includes(t)))
+    &&(!t||t([q.title,q.source.label,q.body,q.id,names(q)].join(' '))))
    .sort((a,b)=>a.week-b.week||a.id.localeCompare(b.id,'en',{numeric:true}));
 }

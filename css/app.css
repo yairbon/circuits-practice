@@ -259,3 +259,7 @@ section+section.stage,.stage{margin:20px 0 0;scroll-margin:64px 0 96px;outline:0
 .labgrid+h2{margin-top:28px}.mth .say{scroll-margin-bottom:calc(150px + env(safe-area-inset-bottom))}
 @media(max-width:899px){.mgo{position:sticky;bottom:calc(62px + env(safe-area-inset-bottom));z-index:3;background:var(--card);padding:8px 0;margin-bottom:0;flex-wrap:nowrap}.mgo .btn{padding-inline:12px;white-space:nowrap}.mgo .main{flex:1;min-width:0}}
 @media(max-height:520px) and (min-width:600px){.mth{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.mth .circ svg{max-height:calc(100vh - 110px)}}
+/* a wide screen on its side: the question stays beside the work */
+.found{display:grid;gap:2px;margin:0 0 12px}.found a{display:block;min-height:42px;padding:9px 12px;border-radius:10px;background:var(--soft);color:var(--ink);text-decoration:none}
+.ans>.row h3{margin:0}
+@media(min-width:1000px) and (orientation:landscape){main.solve{max-width:1240px}.duo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;align-items:start;align-content:start;min-height:calc(100vh - 200px)}.qside{position:sticky;top:64px;max-height:calc(100vh - 150px);overflow:auto}.qside .bt.clip{max-height:none;mask-image:none;-webkit-mask-image:none}.qside [data-body],.solve [data-help=body]{display:none}.qwork>:first-child{margin-top:4px}}
