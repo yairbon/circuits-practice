@@ -41,7 +41,7 @@ export function lines(t,level=1){
     else if(!d){
       if(k==='('||k==='[')par++;else if(k===')'||k===']')par=Math.max(0,par-1);
       if(k==='\\\\'){push(false);rel=0;par=0;continue}
-      if(k==='\\quad'&&(last===','||last===';')&&!par){push(false);rel=0;continue}
+      if((k==='\\quad'||k==='\\ ')&&(last===','||last===';')&&!par){push(false);rel=0;continue}
       if(k==='&'){if(!cur.trim())cont=true;continue}
       if(k==='\\qquad'||ARROW.includes(k)){push(false);rel=0;if(k==='\\qquad')continue}
       else if(REL.includes(k)){if(cur.replace(/\\quad|\s/g,'')&&(rel||cont||level>1&&size(cur)>12))push(true);rel++}

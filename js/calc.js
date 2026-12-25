@@ -42,7 +42,7 @@ export function parse(src,vars=[],tight=true,wide=false,open=true){
   const below=()=>{let a=unary();if(tight)while(sticks())a={o:'.',a,b:power()};return a};
   const prod=()=>{let a=unary();for(;;){if(at('*')||at('/')){const o=t[p++].k;a={o,a,b:o==='/'?below():unary()}}else if(starts())a={o:'.',a,b:power()};else return a}};
   const unary=()=>{if(at('-')){p++;return{o:'neg',a:unary()}}if(at('+')){p++;return unary()}return power()};
-  const expo=()=>{if(at('-')){p++;return{o:'neg',a:expo()}}if(at('+'))p++;let a=power();if(wide)for(;;){if(t[p]&&(t[p].k==='n'||t[p].k==='v'||t[p].k==='c'&&t[p].v!=='e'))a={o:'.',a,b:power()};else if(wide===2&&(at('*')||at('/'))&&t[p+1]?.k!=='f'&&t[p+1]?.v!=='e'){const o=t[p++].k;a={o,a,b:power()}}else return a}return a};
+  const expo=()=>{if(at('-')){p++;return{o:'neg',a:expo()}}if(at('+'))p++;let a=power();if(wide)for(;;){if(t[p]&&!(t[p].sp&&a.o!=='n')&&(t[p].k==='n'||t[p].k==='v'||t[p].k==='c'&&t[p].v!=='e'))a={o:'.',a,b:power()};else if(wide===2&&(at('*')||at('/'))&&t[p+1]?.k!=='f'&&t[p+1]?.v!=='e'){const o=t[p++].k;a={o,a,b:power()}}else return a}return a};
   const power=()=>{let a=atom();if(at('°')){p++;a={o:'°',a}}if(at('∠')){p++;return{o:'∠',a,b:expo()}}if(at('^')){p++;const w=wide;if(!(a.o==='c'&&a.v==='e')||at('('))wide=0;const b=expo();wide=w;return{o:'^',a,b}}return a};
   // sin 2x takes the whole product, sqrt 2 takes one factor.
   const arg=f=>{if(at('(')||at('|')&&!bars)return atom();if(at('-')){p++;return{o:'neg',a:arg(f)}}if(f==='sqrt'){const a=atom();if(at('^')){p++;return{o:'^',a,b:expo()}}return a}let a=power();if(f!=='sqrt')while(t[p]&&'ncv'.includes(t[p].k)&&t[p].v!=='e')a={o:'.',a,b:power()};return a};
@@ -79,13 +79,14 @@ const P=Math.PI,RATIO=[[-1,'הגודל נכון, אבל הסימן הפוך. ב�
 const turn=(a,b)=>{const d=((a.re-b.re)%360+540)%360-180;return Math.abs(a.im)<1e-9&&Math.abs(d)<=.6};
 /* A number may come with its name, its unit, thousands separators or a power of ten: V = 319 mA, 2,163.5, 3e-3. */
 const PRE={m:1e-3,'מילי':1e-3,'µ':1e-6,'μ':1e-6,u:1e-6,'מיקרו':1e-6,n:1e-9,p:1e-12,k:1e3,K:1e3,'קילו':1e3,M:1e6},
- UNIT={v:'V',vrms:'V',arms:'A',volt:'V',volts:'V',amp:'A',amps:'A',watt:'W',watts:'W',ohms:'Ω','שניות':'s','שניה':'s','שנייה':'s','שנ׳':'s',seconds:'s',degrees:'°','דציבל':'dB','וולט':'V',a:'A','אמפר':'A',w:'W','וואט':'W','ואט':'W',va:'VA',var:'VAR','ω':'Ω',ohm:'Ω','אוהם':'Ω',hz:'Hz','הרץ':'Hz',h:'H',f:'F',s:'s',sec:'s','rad/s':'rad/s','rad/sec':'rad/s',db:'dB','°':'°',deg:'°','מעלות':'°'},
+ UNIT={v:'V',vrms:'V',arms:'A',volt:'V',volts:'V',amp:'A',amps:'A',watt:'W',watts:'W',ohms:'Ω','שניות':'s','שניה':'s','שנייה':'s','שנ׳':'s',second:'s',seconds:'s',"שנ'":'s',hertz:'Hz',ampere:'A',amper:'A','v rms':'V','v_rms':'V','וואר':'VAR',degree:'°',degrees:'°','דציבל':'dB','וולט':'V',a:'A','אמפר':'A',w:'W','וואט':'W','ואט':'W',va:'VA',var:'VAR','ω':'Ω',ohm:'Ω','אוהם':'Ω',hz:'Hz','הרץ':'Hz',h:'H',f:'F',s:'s',sec:'s','rad/s':'rad/s','rad/sec':'rad/s',db:'dB','°':'°',deg:'°','מעלות':'°'},
  names=o=>Object.keys(o).sort((a,b)=>b.length-a.length).join('|'),NUM=RegExp(`^(.*[\\d)}\\]πij°.])\\s*(${names(PRE)})?\\s*(${names(UNIT)})$`,'i'),EXPR=/^(.*(?:[^\s*/^+-]\s+|[)}\]]))([mkµμ]?)([VAW])$/,BOX=RegExp(`\\s*\\[\\s*((?:${names(PRE)})?(?:${names(UNIT)}))\\s*\\]$`,'i'),
 // Thousands: 2,163 and 2,163,760.5. A leading zero, or a group that is not three digits, is a decimal comma.
 THOU=/(?<![\d.,])[1-9]\d{0,2}(,\d{3})+(\.\d+)?(?![\d,])/g;
 /** {l: the ways to read the text, k: the factor of the unit, u: the unit}. */
 function clean(src,f){
-  let s=norm(src.replace(/log_?(10|₁₀)(?=\s*[(|])/gi,'log').replace(/(\d)\s*x\s*(?=10\s*[\^⁰¹²³⁴⁵⁶⁷⁸⁹⁻])/gi,'$1*').replace(/[º˚∘]/g,'°').replace(/\s*[,;]?\s*\(?\s*(עבור|לכל|for)?\s*t\s*(>=|[>≥])\s*0\s*\)?\s*$/i,'').replace(/^.*[=≈~]/s,'')).trim().replace(/[.,;]$/,'').trim().replace(BOX,' $1'),k=1,u='';const num=!f.v?.length;let m=s.match(num?NUM:EXPR);
+  if(!f.v?.length)src=src.replace(/\(\s*([^()\d]+?)\s*\)\s*$/,(x,y)=>UNIT[y.toLowerCase()]?' '+y:x);
+  let s=norm(src.replace(/log_?(10|₁₀)(?=\s*[(|]|\s+[\d.])/gi,'log').replace(/(\d)\s*x\s*(?=10\s*[\^⁰¹²³⁴⁵⁶⁷⁸⁹⁻])/gi,'$1*').replace(/[º˚∘]/g,'°').replace(/\s*[,;]?\s*[([]?\s*(עבור|לכל|כאשר|for|when)?\s*(?:t\s*(?:>=|=>|[>≥])\s*[\d.]+|[\d.]+\s*(?:<=|[<≤])\s*t(?:\s*(?:<=|[<≤])\s*[\d.]+)?)\s*[)\]]?\s*\.?\s*$/i,'').replace(/^.*[=≈~]/s,'')).trim().replace(/[.,;]$/,'').trim().replace(BOX,' $1'),k=1,u='';const num=!f.v?.length;let m=s.match(num?NUM:EXPR);
   if(num&&m&&UNIT[m[3].toLowerCase()]==='°'&&/∠|sin|cos|tan|e\s*\^/i.test(m[1]))m=null;
   if(m&&(num||!f.v.includes(m[3].toLowerCase()))){
     const id=UNIT[m[3].toLowerCase()],w=(f.l||'').match(/\\mathrm\s*\{?([^}$]+)|\\Omega/g)?.at(-1).replace(/\\mathrm|[\s{]/g,'').replace('\\Omega','Ω')||(f.deg?'°':/בשניות/.test(f.l||'')?'s':'');
@@ -100,13 +101,13 @@ function clean(src,f){
 }
 const unitTex=u=>!u?'':u==='°'?'^{\\circ}':u.endsWith('Ω')?`\\,\\mathrm{${u.slice(0,-1).replace(/[µμ]/,'\\mu ')}}\\Omega`:`\\,\\mathrm{${u.replace(/[µμ]/,'\\mu ')}}`;
 /** How the text is understood, for the preview. */
-export const show=(src,f)=>{const {l,u}=clean(src,f);return toTex(parse(l,f.v||[]))+unitTex(u)};
+export const show=(src,f)=>{const {l,u}=clean(src,f),V=f.v||[],frac=RegExp(`\\d\\s*/\\s*\\d+(\\.\\d+)?\\s*[(${V.join('')}]`,'i').test(l);return toTex(parse(l,V,!frac,1))+unitTex(u)};
 /** Returns {ok,tex,hint,soft}. soft: a remark on the way it is written, not a mistake. Throws Bad when the text is not an expression. */
 export function check(src,f){
   T=f.v?.length?5e-3:1e-2;
   const V=f.v||[],c=vals(parse(f.e,V,false),f),reads=[],{l,point,vague,k:K,u:U}=clean(src,f),val=n=>vals(n,f).map(z=>mul(C(K),z)),out=n=>toTex(n)+unitTex(U);
   const right=u=>fine(u)&&(same(u,c)||f.deg&&turn(u[0],c[0])||f.pm&&same(u,c.map(neg)));
-  for(const [tight,wide,open] of [[true,0],[false,0],[true,0,false],[true,1],[false,1],[true,1,false]]){
+  for(const [tight,wide,open] of [[true,1],[false,1],[true,1,false],[true,0],[false,0],[true,0,false]]){
     const n=parse(l,V,tight,wide,open),u=val(n);
     if(right(u))return{ok:true,tex:out(n)};
     reads.push({n,u});
@@ -114,8 +115,8 @@ export function check(src,f){
   const {n,u}=reads[0],say=(h,m=n,soft)=>({ok:false,tex:out(m),hint:h,soft});
   if(point&&right(val(parse(point,V))))return say('הפסיק נקרא כאן כמפריד אלפים. אם התכוונתם לשבר עשרוני, כתבו נקודה, למשל $1.234$.',n,true);
   if(/\^\s*[-+]?[^()]*[*/]/.test(l))for(const [a,b] of [[true,true],[true,false],[false,true]]){const m=parse(l,V,a,2,b),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את כל המעריך בסוגריים, למשל $e^{(-t/2)}$. בלי סוגריים החילוק והכפל לא נכנסים למעריך.',n,true)}
-  const round=l.replace(/(sin|cos|tan)\s*(\d*\.?\d*\s*\*?\s*[a-z]\s*\/\s*\d+|\d*\.?\d+\s*\*\s*[a-z])/gi,'$1($2)');
-  if(round!==l){const m=parse(round,V),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את מה שבתוך הסינוס או הקוסינוס בסוגריים, למשל $\\cos(2t)$.',n,true)}
+  const round=l.replace(/(log)\s*(\d*\.?\d+\s*\/\s*\d+)/gi,'$1($2)').replace(/(sin|cos|tan)\s*(\d*\.?\d*\s*\*?\s*[a-z]\s*\/\s*\d+|\d*\.?\d+\s*\*\s*[a-z])/gi,'$1($2)');
+  if(round!==l){const m=parse(round,V),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את מה שבתוך הפונקציה בסוגריים, למשל $\\cos(2t)$.',n,true)}
   if(!fine(u))return say('הביטוי לא מוגדר באחת הנקודות שבדקתי. בדקו חלוקה באפס.');
   for(const [e,h] of f.h||[]){const w=vals(parse(e,V,false),f),m=reads.find(x=>fine(x.u)&&same(x.u,w));if(m)return say(h,m.n)}
   if(vague)return say('לא ברור אם ה־$e$ כאן הוא חזקה של 10 או הבסיס $e$. כתבו $10^{3}$ או $e^{(-3t)}$.',n,true);

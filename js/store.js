@@ -35,8 +35,8 @@ export function grade(id,g){
 }
 /** First attempt of each stage, for the weakness map. Only an attempt on another day, or a corrected score (fix), replaces it. Returns whether it was written. */
 export function recordStep(id,k,good,fix){const now=Date.now(),o=S.steps[id];if(!fix&&o&&k in o&&new Date(o[k+'At']??o.updatedAt).toDateString()===new Date(now).toDateString())return false;S.steps[id]={...o,[k]:good?1:0,[k+'At']:now,updatedAt:now};save();return true}
-/** best: the record before this attempt, given when its score is corrected. A higher record that came from another device meanwhile stays. */
-export function saveExam(id,score,of,best){const b=S.exams[id],top=best==null||b?.best>Math.max(best,b.score)?b?.best??0:best;S.exams[id]={score,of,best:Math.max(score,top),n:(b?.n||0)+(best==null||!b?1:0),updatedAt:Date.now()};save()}
+/** best: the record before this attempt, given when its score is corrected. other: the record of another device, which a correction here must not lower. */
+export function saveExam(id,score,of,best){const b=S.exams[id],top=best==null?b?.best??0:Math.max(best,b?.other??0);S.exams[id]={...(b?.other!=null&&{other:b.other}),score,of,best:Math.max(score,top),n:(b?.n||0)+(best==null||!b?1:0),updatedAt:Date.now()};save()}
 export function card(id,known){const b=S.cards[id]?.box||0;S.cards[id]={box:known?Math.min(4,b+1):0,updatedAt:Date.now()};save()}
 /** Topics of the course path that were marked as studied. */
 export function setPath(id,done){S.path[id]={done:done?1:0,updatedAt:Date.now()};save()}
@@ -56,7 +56,7 @@ const at=(o,k)=>o&&k in o?o[k+'At']??o.updatedAt:-1;
 const flat=o=>JSON.stringify(Object.entries(o||{}).sort(([a],[b])=>a<b?-1:1));
 const join={steps:(a,b)=>{const o={updatedAt:Math.max(a.updatedAt,b.updatedAt)};for(const k of ['first','trap','solve']){const s=at(b,k)>at(a,k)?b:a;if(k in s){o[k]=s[k];o[k+'At']=at(s,k)}}return o},
   errors:(a,b)=>{const [n,o]=b.updatedAt>a.updatedAt?[b,a]:[a,b];return {...n,kinds:n.status==='open'&&o.status==='open'?[...new Set([...n.kinds,...o.kinds])]:n.kinds,note:n.note||o.note||''}},
-  exams:(a,b)=>({...(b.updatedAt>a.updatedAt?b:a),best:Math.max(a.best??0,b.best??0),n:Math.max(a.n||0,b.n||0)})};
+  exams:(a,b)=>({...(b.updatedAt>a.updatedAt?b:a),best:Math.max(a.best??0,b.best??0),...(b.best!==a.best&&{other:Math.max(a.other??0,b.best??0)}),n:Math.max(a.n||0,b.n||0)})};
 export function importData(d){
   if(d?.kind!==PROGRESS||d.course!==COURSE.id||d.version!==1||typeof d.errors!=='object'||typeof d.progress!=='object') throw Error('format');
   let n=0;

@@ -212,8 +212,8 @@ function checkAnswers(q,A){
   if(!n)return toast('קודם מקלידים תשובה');
   if(A.miss&&!A.missed){A.missed=1;S.logError(q.id,'solve');S.recordStep(q.id,'solve',false)}
   if(q.check.every((_,i)=>A.res[i]?.ok)){A.steps=L.total(q);A.all=1;A.part=0;if(!proves(q)){A.graded=A.miss?'partial':'good';if(!A.miss)S.recordStep(q.id,'solve',true);mark(A,q.id,A.graded)}}
-  const y=scrollY,typing=document.activeElement?.dataset.ans;question(q.id);scrollTo(0,y);due();
-  if(typing!=null){const e=view.querySelector(`[data-ans="${typing}"]:not([readonly])`)||view.querySelector('.ans .say');if(e){if(!e.matches('input'))e.tabIndex=-1;e.focus({preventScroll:true})}}
+  const y=scrollY,on=document.activeElement,typing=on?.dataset.ans??(on?.closest('.ans')&&on.matches(':focus-visible')?'':null);question(q.id);scrollTo(0,y);due();
+  if(typing!=null){const e=view.querySelector(`[data-ans="${typing}"]:not([readonly])`)||view.querySelector('.af.bad [data-ans]:not([readonly])')||[...view.querySelectorAll('[data-ans]:not([readonly])')].find(x=>!x.value.trim())||view.querySelector('.ans .say');if(e){if(!e.matches('input'))e.tabIndex=-1;e.focus({preventScroll:true})}}
   view.querySelector('.af.bad,.ans .say')?.scrollIntoView({block:'center'});
 }
 /** Same main topic first, then most shared topics; unseen questions before seen ones. */
