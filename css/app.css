@@ -238,3 +238,24 @@ section+section.stage,.stage{margin:20px 0 0;scroll-margin:64px 0 96px;outline:0
 
 /* The clock of a simulation covers the top of the page. */
 .clock~.panel{scroll-margin-top:68px}
+/* methods on the drawing */
+.k0{--k:var(--mute)}.k1{--k:var(--time)}.k2{--k:var(--freq)}.k3{--k:var(--ok)}.k4{--k:var(--k4)}.k5{--k:var(--act)}
+:root{--k4:#a3246e}:root[data-theme=dark]{--k4:#f08cc0}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--k4:#f08cc0}}
+.katex [class^=k]:is(.k0,.k1,.k2,.k3,.k4,.k5){color:var(--k)}
+.pick{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin:0 0 12px;max-width:620px}
+.mth .circ{margin:0}.mth .circ svg{max-height:min(52vh,460px)}.mth h2{margin:4px 0 6px}.mth .txt p{margin:8px 0}
+.mth .pic{position:sticky;top:0;z-index:2}.mgo{margin-top:14px}.mgo .main{min-width:150px}
+.mbar{display:flex;gap:4px;margin:0 0 10px}.mbar i{flex:1;height:5px;border-radius:3px;background:var(--line)}.mbar .on{background:var(--act);opacity:.45}.mbar .now{background:var(--act)}
+.circ .gl path{stroke:var(--k);stroke-width:15}.circ .gl{opacity:.4}.circ .gl path[d$=h0]{stroke-width:26}.circ .hl{stroke:var(--act);stroke-width:46;opacity:.2;stroke-linecap:round}.circ .hl.two{stroke:var(--freq)}.circ .hl.new{stroke:var(--ok);opacity:.28}
+.circ .bub{stroke:var(--act);stroke-width:50}.circ .bub.in{stroke:var(--card);stroke-width:46}.circ .wn{fill:var(--k);stroke:none;opacity:.15}.circ .way{stroke:var(--act);stroke-width:11;opacity:.35}.circ .hd{fill:var(--k);stroke:none}.circ .hd.wy{fill:var(--act)}.circ .hd.cur{fill:var(--freq)}
+.circ .sp path{stroke:var(--k);stroke-width:2.6}.circ .sp .hd{fill:var(--k);stroke:none}.circ .sp text{fill:var(--k);font-weight:700}
+.circ .mk rect{fill:var(--card);stroke:var(--k)}.circ .mk text{fill:var(--k);font-weight:700;font-size:17px}.circ .pt{fill:var(--card);stroke:var(--freq);stroke-width:3}
+.is{display:inline-block;white-space:nowrap}.circ .mv{stroke:var(--freq);stroke-width:6.5;stroke-dasharray:0 18;opacity:.9}.circ .zr,.circ .short{stroke:var(--freq);stroke-width:4}
+.circ .hit{cursor:pointer;outline:0}.circ .hit path{stroke:transparent;stroke-width:44;pointer-events:stroke}.circ .hit.nd path{stroke-width:32}.circ path.hit{fill:transparent;stroke:none;opacity:1;pointer-events:all}.circ .hit:focus-visible path{stroke:var(--act);opacity:.3}
+.eq{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center;margin:10px 0}.term{display:inline-flex;align-items:center;gap:6px;min-height:46px;min-width:44px;justify-content:center;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;color:var(--ink)}.term i{font-style:normal;font-weight:700}.term.on{border-color:var(--act);background:var(--soft)}.term.hid{border-style:dashed;color:var(--mute);font-weight:700}.eq .z{padding:0 6px;font-weight:700}
+.sys .box{padding:8px 0;border-top:1px solid var(--line)}.mat{display:inline-grid;grid-template-columns:repeat(var(--n),auto);gap:4px;align-items:center;margin:8px 0}.ce{min-width:52px;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--card);cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums}.ce.on{border-color:var(--act);background:var(--soft);font-weight:700}.mat .va{padding:0 8px}
+.nv{font-variant-numeric:tabular-nums;white-space:nowrap}.sup{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;margin:12px 0}.br{position:relative;height:14px;border-radius:7px;background:var(--soft);direction:ltr}.br:after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mute)}.br i{position:absolute;top:0;bottom:0;background:var(--time);border-radius:3px}.br .s{background:var(--act)}
+@media(min-width:900px){.mth .pic{top:20px}}
+.labgrid+h2{margin-top:28px}.mth .say{scroll-margin-bottom:calc(150px + env(safe-area-inset-bottom))}
+@media(max-width:899px){.mgo{position:sticky;bottom:calc(62px + env(safe-area-inset-bottom));z-index:3;background:var(--card);padding:8px 0;margin-bottom:0;flex-wrap:nowrap}.mgo .btn{padding-inline:12px;white-space:nowrap}.mgo .main{flex:1;min-width:0}}
+@media(max-height:520px) and (min-width:600px){.mth{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.mth .circ svg{max-height:calc(100vh - 110px)}}

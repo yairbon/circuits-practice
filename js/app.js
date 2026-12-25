@@ -2,6 +2,7 @@ import * as S from './store.js';
 import {emptyFilter,tapWeek,applyFilter} from './filter.js';
 import {rich,para,esc,fitMath,tex} from './math.js';
 import {LABS,openLab,closeLab,refreshLab} from './labs.js';
+import {METHODS,openMethod,stopMethod} from './method.js';
 import {fig} from './fig.js';
 import * as L from './learn.js';
 import {check,show} from './calc.js';
@@ -119,6 +120,8 @@ function practice(){
 }
 
 /* ---------- trainer: opening tool, trap, solution ---------- */
+/** The walk-throughs on the circuit of this question. */
+const seen=id=>{const L=METHODS.filter(x=>meth[x.id]?.some(w=>w.q===id));return L.length?`<p>${L.map(x=>`<a class="btn" href="#/labs/${x.id}/${id}">המעגל הזה צעד אחר צעד: ${x.name}</a>`).join('')}</p>`:''};
 function question(id){
   const q=byId[id];if(!q){view.innerHTML=qs.length?'<h1>השאלה לא נמצאה</h1><p>ייתכן שהיא שייכת לגרסה אחרת של המאגר.</p><a class="btn" href="#/practice">לכל השאלות</a>':noPack();view.onclick=e=>{const a=e.target.closest('[data-a]');a&&act(a.dataset.a)};return}
   const at=session.ids.indexOf(id),A=live=tries[id]??=lastOpen()?.id===id?lastOpen().A:{...structuredClone(NEW),id},e=S.state().errors[id];
@@ -151,7 +154,7 @@ function question(id){
     ${done?'':L.selfCheck(ctx,q)}${done&&q.note?`<div class="note box"><b>שימו לב:</b> ${rich(q.note)}</div>`:''}${done&&q.related?`<p class="mute box">${rich(q.related)}</p>`:''}
     ${done?`<p class="mute">${q.verified==='numeric'?'התוצאות החישוביות בשאלה נבדקו גם נומרית.':'התשובה נבדקה בגזירה ידנית.'}</p>`:''}
     ${done&&!q.mc&&!A.graded?`<h3>איך הלך?</h3><div class="grade"><button class="btn" data-g="good">פתרתי נכון</button><button class="btn" data-g="partial">חלקית</button><button class="btn" data-g="bad">טעיתי</button></div>`:''}</section>`:''}
-  ${ready?`<section>${A.won?'<p class="say ok"><b>יפה, הפעם זה יצא.</b> השאלה יצאה מבנק הטעויות.</p>':e?.status==='open'&&clean?`<p class="say ok"><b>יפה, הפעם זה יצא.</b> השאלה תחזור לבדיקה נוספת ${(d=>d<=0?'היום':d===1?'מחר':`בעוד ${d} ימים`)(S.daysTo(e.due))}.</p>`:e?.status==='open'?`<label for="note"><b>נשמר בבנק הטעויות.</b> כתבו במשפט אחד מה השתבש. זה מה שיופיע בחזרה.</label><textarea id="note" rows="2" placeholder="למשל: הפכתי את סימן הזרם במקור התלוי">${esc(e.note)}</textarea>`:''}${sim(q).length?`<h3 style="margin-top:18px">עוד שאלות עם אותו רעיון</h3>${sim(q).map(x=>`<a class="q" href="#/q/${x.id}"><h3>${rich(x.title)}</h3><div class="mute">${esc(x.source.label)}</div></a>`).join('')}`:''}</section>`:''}
+  ${ready?`<section>${A.won?'<p class="say ok"><b>יפה, הפעם זה יצא.</b> השאלה יצאה מבנק הטעויות.</p>':e?.status==='open'&&clean?`<p class="say ok"><b>יפה, הפעם זה יצא.</b> השאלה תחזור לבדיקה נוספת ${(d=>d<=0?'היום':d===1?'מחר':`בעוד ${d} ימים`)(S.daysTo(e.due))}.</p>`:e?.status==='open'?`<label for="note"><b>נשמר בבנק הטעויות.</b> כתבו במשפט אחד מה השתבש. זה מה שיופיע בחזרה.</label><textarea id="note" rows="2" placeholder="למשל: הפכתי את סימן הזרם במקור התלוי">${esc(e.note)}</textarea>`:''}${seen(id)}${sim(q).length?`<h3 style="margin-top:18px">עוד שאלות עם אותו רעיון</h3>${sim(q).map(x=>`<a class="q" href="#/q/${x.id}"><h3>${rich(x.title)}</h3><div class="mute">${esc(x.source.label)}</div></a>`).join('')}`:''}</section>`:''}
   <div class="row sp move">${at>0?`<a class="btn text" href="#/q/${session.ids[at-1]}">לשאלה הקודמת</a>`:'<span></span>'}${finished(q,A)?'<button class="btn text" data-redo>לתרגל מחדש</button>':at>=0&&!last&&!done?`<a class="btn text" href="#/q/${session.ids[at+1]}">לדלג על השאלה</a>`:''}</div>
   <div class="go">${steps?'<button class="btn text" data-help="body">השאלה</button>':''}<button class="btn text" data-help="sheet">נוסחאות</button>${steps&&!done?'':`<button class="btn text" data-help="${q.topic}">מדריך</button>`}${primary}</div>`;
   {const t=view.querySelector('.bt.clip');if(t&&t.scrollHeight-t.clientHeight<48){t.classList.remove('clip');view.querySelector('[data-body]').remove()}}
@@ -227,16 +230,20 @@ function showHelp(title,html){
 }
 
 /* ---------- labs ---------- */
+let meth={},redrawM=null;const MK=key('methods');let labAt={};try{labAt=JSON.parse(sessionStorage.getItem(MK))||{}}catch{}
 function labs(){
-  view.innerHTML=`<h1>מעבדות</h1><p>נחשו קודם, ורק אז הזיזו. כל מעבדה קשורה לשאלות מהתרגולים ומההרצאות.</p><div class="labgrid">${LABS.map(l=>`<a class="card labcard" href="#/labs/${l.id}"><svg viewBox="0 0 96 64" aria-hidden="true">${l.ico}</svg><div><h2>${l.name}</h2><p class="mute">${l.desc}</p></div></a>`).join('')}</div>`;view.className='wide';view.onclick=null;
+  const grid=X=>`<div class="labgrid">${X.map(l=>`<a class="card labcard" href="#/labs/${l.id}"><svg viewBox="0 0 96 64" aria-hidden="true">${l.ico}</svg><div><h2>${l.name}</h2><p class="mute">${l.desc}</p></div></a>`).join('')}</div>`;
+  view.innerHTML=`<h1>מעבדות</h1><h2>שיטות לפתרון מעגלים</h2><p>רואים כל שיטה על המעגל עצמו, צעד אחר צעד, במעגלים מהתרגולים ומההרצאות.</p>${grid(METHODS)}<h2>מעבדות להזזה</h2><p>נחשו קודם, ורק אז הזיזו.</p>${grid(LABS)}`;view.className='wide';view.onclick=null;
 }
-function lab(id){
-  const l=LABS.find(x=>x.id===id);if(!l)return labs();view.className='wide';
+function lab(id,at){
+  const M=METHODS.find(x=>x.id===id),l=M||LABS.find(x=>x.id===id);if(!l)return labs();view.className='wide';
+  if(M&&!meth[id]?.length){view.innerHTML=`<h1>${l.name}</h1>${noPack()}`;view.onclick=e=>{const x=e.target.closest('[data-a]');x&&act(x.dataset.a)};return}
   const rel=applyFilter(qs,{...emptyFilter(),topics:l.topics,high:false});
-  view.innerHTML=`<div class="row sp"><h1>${l.name}</h1><a class="btn text" href="#/labs">לכל המעבדות</a></div><p class="mute">${l.desc}</p><div id="lab"></div>${rel.length?`<section><button class="btn" id="rel">${plural(rel.length,'שאלה קשורה אחת','שאלות קשורות')}</button></section>`:''}`;
-  view.onclick=null;openLab(id,$('#lab'));fitMath(view);
-  $('#lab').addEventListener('click',e=>{if(e.target.closest('button')){fitMath($('#lab'));const r=$('#lab .say');if(r&&e.target.closest('#ck,#sl,#rv'))r.scrollIntoView({block:'nearest'})}});
+  view.innerHTML=`<div class="row sp"><h1>${l.name}</h1><a class="btn text" href="#/labs">לכל המעבדות</a></div>${M?'':`<p class="mute">${l.desc}</p>`}<div id="lab"></div>${rel.length?`<section><button class="btn" id="rel">${plural(rel.length,'שאלה קשורה אחת','שאלות קשורות')}</button></section>`:''}`;
   if($('#rel'))$('#rel').onclick=()=>{F={...emptyFilter(),topics:[...l.topics]};keep();location.hash='#/practice'};
+  view.onclick=null;if(M){redrawM=openMethod(id,$('#lab'),{items:meth[id],q:i=>byId[i],at,saved:labAt[id],keep:(q,x)=>{labAt[id]=x;try{sessionStorage.setItem(MK,JSON.stringify(labAt))}catch{}const h=`#/labs/${id}/${q}`;if(location.hash!==h){history.replaceState(null,'',h);here=h}}});return}
+  openLab(id,$('#lab'));fitMath(view);
+  $('#lab').addEventListener('click',e=>{if(e.target.closest('button')){fitMath($('#lab'));const r=$('#lab .say');if(r&&e.target.closest('#ck,#sl,#rv'))r.scrollIntoView({block:'nearest'})}});
 }
 
 /* ---------- errors and weakness map ---------- */
@@ -286,15 +293,15 @@ async function act(a){
   else if(a==='wipe'){S.clearAll();L.reset();tries={};keepTries();forget();due();settings();toast('ההתקדמות נמחקה')}
   else if(a==='drop'){await S.dropPack();use(null);settings();toast('המאגר הוסר מהמכשיר')}
 }
-const use=p=>{qs=p?.questions||[];topics=p?.topics||EMPTY;G=p?.guides||{guides:{},theorems:[],weeks:[],clues:[],gloss:[]};sheet=p?.sheet||[];TD=Object.assign(Object.create(null),Object.fromEntries(topics.topics.map(t=>[t.id,t])));ver=p?.version;byId=Object.assign(Object.create(null),Object.fromEntries(qs.map(q=>[q.id,q])))};
+const use=p=>{qs=p?.questions||[];topics=p?.topics||EMPTY;G=p?.guides||{guides:{},theorems:[],weeks:[],clues:[],gloss:[]};sheet=p?.sheet||[];TD=Object.assign(Object.create(null),Object.fromEntries(topics.topics.map(t=>[t.id,t])));ver=p?.version;meth=p?.methods||{};byId=Object.assign(Object.create(null),Object.fromEntries(qs.map(q=>[q.id,q])))};
 const due=()=>{const n=S.dueErrors().filter(([i])=>byId[i]).length,b=$('#due');b.hidden=!n;b.textContent=n};
-const theme=()=>{const t=S.state().settings.theme;t==='auto'?delete document.documentElement.dataset.theme:document.documentElement.dataset.theme=t;for(const m of document.querySelectorAll('meta[name=theme-color]')){m.dataset.own??=m.content;m.content=t==='auto'?m.dataset.own:getComputedStyle(document.body).backgroundColor}refreshLab()};
+const theme=()=>{const t=S.state().settings.theme;t==='auto'?delete document.documentElement.dataset.theme:document.documentElement.dataset.theme=t;for(const m of document.querySelectorAll('meta[name=theme-color]')){m.dataset.own??=m.content;m.content=t==='auto'?m.dataset.own:getComputedStyle(document.body).backgroundColor}refreshLab();redrawM?.()};
 function route(){
-  const [,a='',b]=location.hash.split('/');
+  const [,a='',b,c]=location.hash.split('/');
   if(a==='unlock'){history.replaceState(null,'','#/');view.innerHTML='<h1>טוען את השאלות</h1>';unlock(b||'').then(()=>{route();due()});return}
- view.className='';view.onclick=view.onchange=null;document.body.classList.toggle('solving',a==='q'&&!!byId[b]);closeLab();L.stopTick();$('#help').close();if(a!=='q')live=null;
+ view.className='';view.onclick=view.onchange=null;document.body.classList.toggle('solving',a==='q'&&!!byId[b]);closeLab();stopMethod();redrawM=null;L.stopTick();$('#help').close();if(a!=='q')live=null;
   const open=['','labs','settings'].includes(a)||qs.length;
-  if(!open){view.innerHTML=`<h1>${{practice:'תרגול',exam:'תרגול',drill:'תרגול',errors:'טעויות'}[a]||'לימוד'}</h1>${noPack()}`;view.onclick=e=>{const x=e.target.closest('[data-a]');x&&act(x.dataset.a)}}else ({__proto__:null,'':home,practice,q:()=>question(b),labs:()=>b?lab(b):labs(),errors,sheet:()=>L.learn(ctx),path:()=>L.learn(ctx,'path'),thms:()=>L.learn(ctx,'thms'),clues:()=>L.learn(ctx,'clues'),formulas:()=>L.learn(ctx,'sheet'),guide:()=>L.guide(ctx,b),exam:()=>L.exam(ctx,b),drill:()=>L.drill(ctx),settings}[a]||home)();
+  if(!open){view.innerHTML=`<h1>${{practice:'תרגול',exam:'תרגול',drill:'תרגול',errors:'טעויות'}[a]||'לימוד'}</h1>${noPack()}`;view.onclick=e=>{const x=e.target.closest('[data-a]');x&&act(x.dataset.a)}}else ({__proto__:null,'':home,practice,q:()=>question(b),labs:()=>b?lab(b,c):labs(),errors,sheet:()=>L.learn(ctx),path:()=>L.learn(ctx,'path'),thms:()=>L.learn(ctx,'thms'),clues:()=>L.learn(ctx,'clues'),formulas:()=>L.learn(ctx,'sheet'),guide:()=>L.guide(ctx,b),exam:()=>L.exam(ctx,b),drill:()=>L.drill(ctx),settings}[a]||home)();
   fitMath(view);const tab={q:'practice',exam:'practice',drill:'practice',guide:'sheet',path:'sheet',thms:'sheet',clues:'sheet',formulas:'sheet',settings:''}[a]??a;
   for(const l of document.querySelectorAll('#nav a'))l.getAttribute('href')==='#/'+tab?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current');
 }
@@ -314,8 +321,8 @@ let last={t:0};addEventListener('click',e=>{const now=Date.now(),b=e.target.clos
   if(b&&e.clientX&&now-last.t<350&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<12&&(b!==last.b||b.dataset.sure)&&!b.closest('#lab')){e.preventDefault();e.stopPropagation();return}
   last={t:now,x:e.clientX,y:e.clientY,b};
   if(b?.matches('a[href^="#/q/"]')&&!b.closest('.go,.move')){renew(b.hash.slice(4));keepTries()}},true);
-let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{fitMath(view);refreshLab()},120)});
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change',refreshLab);
+let rs,wide=innerWidth;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{fitMath(view);refreshLab();if(wide!==innerWidth){wide=innerWidth;redrawM?.()}},120)});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{refreshLab();redrawM?.()});
 document.querySelector('.skip').onclick=e=>{e.preventDefault();view.focus();view.scrollIntoView()};
 addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lk')act('link')});
 // The app often stays in memory overnight: the due badge and the home screen follow the date.
@@ -324,7 +331,7 @@ let today=new Date().toDateString();document.addEventListener('visibilitychange'
 let st;addEventListener('storage',e=>{if(e.key===null||e.key.startsWith(key('')))clearTimeout(st),st=setTimeout(()=>{if(['','#/','#/errors','#/path','#/sheet'].includes(location.hash)&&!$('#help').open&&!document.activeElement?.matches('input,textarea')){const y=scrollY;route();due();scrollTo(0,y)}},80)});
 // A reload returns to the same place.
 addEventListener('pagehide',()=>{try{sessionStorage.setItem(YK,JSON.stringify({h:location.hash,y:scrollY,pos,shown}))}catch{}});
-const ctx={view,start,pane:showHelp,badge,side,noPack,act:a=>act(a),due:()=>due(),/** Carry a drill answer into the full question, so it is not asked again. */
+const ctx={view,methods:t=>METHODS.filter(x=>x.topics[0]===t&&meth[x.id]?.length),start,pane:showHelp,badge,side,noPack,act:a=>act(a),due:()=>due(),/** Carry a drill answer into the full question, so it is not asked again. */
   seed(id,k,a){const q=byId[id],A=tries[id]={...structuredClone(NEW),id},o=k==='first'?q.first_step:q.trap;A[k]=o.answer;if(a!==o.answer){A.tried[k]=[a];A.shown[k]=1}keepTries()},topic:t=>start(applyFilter(qs,{...emptyFilter(),topics:[t]}).map(q=>q.id),TD[t].name),get qs(){return qs},get byId(){return byId},get TD(){return TD},get topics(){return topics},get G(){return G},get sheet(){return sheet},get meta(){return meta}};
 S.onSaveError(()=>toast('אין מקום פנוי במכשיר, ולכן ההתקדמות לא נשמרת. פנו מקום וייצאו גיבוי.'));
 try{meta=await (await fetch('data/meta.json')).json()}catch{}
