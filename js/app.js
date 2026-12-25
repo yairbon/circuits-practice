@@ -332,5 +332,7 @@ theme();use(await S.loadPack());route();due();
 if(back0.h===location.hash&&performance.getEntriesByType('navigation')[0]?.type!=='navigate')scrollTo(0,back0.y);
 if(qs.length&&meta.version&&ver!==meta.version)S.packKey().then(async k=>{if(k){use(await S.unlockPack(k));if(!live)route()}}).catch(()=>{});
 document.fonts?.ready.then(()=>{fitMath(view);refreshLab()});
+// A symbol font may arrive only with the first matrix or large bracket; what was measured before it is measured again.
+document.fonts?.addEventListener?.('loadingdone',()=>{for(const m of document.querySelectorAll('.md[data-w]'))m.dataset.w=0;fitMath(view);if($('#help').open)fitMath($('#help'))});
 if(navigator.serviceWorker?.controller){let once;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!once&&!live&&!L.busy()){once=1;location.reload()}})}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
