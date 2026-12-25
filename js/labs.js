@@ -82,6 +82,7 @@ function bode(root){
   const draw=()=>{const g=get(),t=w=>fx(w,w<1?2:w<10?1:0);$('ko').textContent=g.v.k;$('oo').textContent=g.at0<0?'קוטב':g.at0>0?'אפס':'אין';$('zo').textContent=t(10**g.v.z);$('po').textContent=t(10**g.v.p);$('qo').textContent=t(10**g.v.q);
     const G=goal&&mode==='ch';let lo=-80,hi=60;for(let x=-1;x<=4;x+=.1)for(const s of G?[g,goal]:[g]){const v=M.asym(s,10**x)[0];lo=Math.min(lo,v-5);hi=Math.max(hi,v+8)}
     P.y=[lo,hi];P.yt=[];for(let v=Math.ceil(lo/40)*40;v<hi-6;v+=hi-lo>160?40:20)if(v)P.yt.push(v);P.begin();if(G)P.line(x=>M.asym(goal,10**x)[0],'--freq',{w:3.2});else P.line(x=>M.bode(g,10**x)[0],'--time');P.line(x=>M.asym(g,10**x)[0],G?'--time':'--freq',{dash:[7,4],w:2});
+    let a=-200,b=110;for(let x=-1;x<=4;x+=.1)for(const f of [M.bode,M.asym]){const v=f(g,10**x)[1];a=Math.min(a,v-20);b=Math.max(b,v+20)}F.y=[a,b];F.yt=[-360,-270,-180,-90,90,180].filter(v=>v>a&&v<b-15);
     F.begin().line(x=>M.bode(g,10**x)[1],'--time').line(x=>M.asym(g,10**x)[1],'--freq',{dash:[7,4],w:2});
     $('ph').hidden=$('ask').hidden=$('rh').hidden=G;$('ck2').hidden=!G;$('lg').innerHTML=G?lg('--freq','המטרה')+lg('--time','המערכת שלכם','d'):lg('--time','הגרף האמיתי')+lg('--freq','האסימפטוטות','d');
     $('eq').innerHTML=G?'הזיזו את המחוונים עד שהקו המקווקו יושב על הגרף הכתום.':L(`G(s)=K${g.at0>0?'s':g.at0<0?'\\frac1s':''}\\frac{1${rhp?'-':'+'}\\frac s{${t(10**g.v.z)}}}{\\left(1+\\frac s{${t(10**g.v.p)}}\\right)\\left(1+\\frac s{${t(10**g.v.q)}}\\right)}`).replace(/−/g,'-');
@@ -113,10 +114,13 @@ function state(root){
   root.innerHTML=`<div class="lab"><div><canvas id="c" role="img" aria-label="מסלול המצב במישור"></canvas><p class="row">${lg('--time','המסלול')}${lg('--freq','כיוונים עצמיים','d')}</p><p class="mute">גוררים את נקודת ההתחלה ${L('x(0)')}.</p><canvas id="h" role="img" aria-label="משתני המצב לפי הזמן"></canvas><p class="row">${lg('--time',L('x_1(t)'))}${lg('--act',L('x_2(t)'),'d')}</p></div>
   <div><label for="A">המטריצה</label><select id="A">${MATS.map(([s,,n],i)=>`<option value="${i}">${n}${s?` (${s.replace('L13-','הרצאה 13, שקופית ')})`:''}</option>`).join('')}</select><p id="eq"></p>${ctl('t','t',0,6,.02,1)}<button class="btn" id="ev">התחלה על כיוון עצמי</button><p id="r" class="read" aria-live="polite"></p>
   ${ask('מתחילים בדיוק על וקטור עצמי. איך נראה המסלול?',`קו ישר. ${L('x(t)=e^{\\lambda t}x(0)')}, ולכן רק האורך משתנה והכיוון נשמר.`)}</div></div>`;
-  const $=$$(root),P=new Plot($('c'),{x:[-3,3],y:[-3,3],h:300,xt:[-2,0,2],yt:[-2,2]}),Q=new Plot($('h'),{x:[0,6],y:[-3,3],h:160,xt:[0,2,4,6]});let x0=[1.6,1.6],k=0;
+  const $=$$(root),P=new Plot($('c'),{x:[-3,3],y:[-3,3],h:300,xt:[-2,0,2],yt:[-2,2]}),Q=new Plot($('h'),{x:[0,6],y:[-3,3],h:160,xt:[0,2,4,6]});let x0=[1.6,1.6],k=0,R=3;
   const m=a=>`\\begin{pmatrix}${a.map(r=>r.map(v=>String(v)).join('&')).join('\\\\')}\\end{pmatrix}`;
   const draw=()=>{const A=MATS[+$('A').value][1],e=M.eig2(A),T=+$('t').value,at=t=>{const E=M.expm2(A,t);return [E[0][0]*x0[0]+E[0][1]*x0[1],E[1][0]*x0[0]+E[1][1]*x0[1]]};$('to').textContent=fx(T);
-    const on=e.l?.findIndex((l,i)=>l<0&&e.v[i]&&abs(x0[0]*e.v[i][1]-x0[1]*e.v[i][0])<1e-3*hypot(...x0)*hypot(...e.v[i]))>=0;const s=(P.c.clientWidth||320)/272;P.x=[-3*s,3*s];P.begin().vline(0,'--mute',[]);const g=P.g;
+    const on=e.l?.findIndex((l,i)=>l<0&&e.v[i]&&abs(x0[0]*e.v[i][1]-x0[1]*e.v[i][0])<1e-3*hypot(...x0)*hypot(...e.v[i]))>=0;const s=(P.c.clientWidth||320)/272;
+    // A path that stays bounded is shown whole. The scale rests while the point is dragged.
+    if(!P.on){R=3;if(!(e.l?.[0]>0))for(let t=0;t<=6;t+=.05){const [a,b]=at(t);R=Math.max(R,abs(b)*1.08,abs(a)*1.08/s)}P.y=[-R,R];const k=R>4.5?4:2;P.xt=[-k,0,k];P.yt=[-k,k]}
+    P.x=[-R*s,R*s];P.begin().vline(0,'--mute',[]);const g=P.g;
     for(const v of e.v){const q=20/hypot(...v);g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--freq');g.setLineDash([7,5]);g.lineWidth=2;g.beginPath();g.moveTo(P.X(-v[0]*q),P.Y(-v[1]*q));g.lineTo(P.X(v[0]*q),P.Y(v[1]*q));g.stroke();g.setLineDash([])}
     g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--time');g.lineWidth=3;g.beginPath();for(let i=0;i<=400;i++){const [a,b]=at(T*i/400);if(hypot(a,b)>40)break;i?g.lineTo(P.X(a),P.Y(b)):g.moveTo(P.X(a),P.Y(b))}g.stroke();
     const n=at(T);P.dot(...x0,'--act',7);if(hypot(...n)<40)P.dot(...n,'--time',6,true);
@@ -124,7 +128,7 @@ function state(root){
     $('eq').innerHTML=L(`A=${m(A)}`);$('ev').hidden=!e.v.length;
     $('r').innerHTML=`<span>ערכים עצמיים: ${N(e.l?e.l.map(v=>fx(v)).join(', '):`${fx(e.re)} ± j${fx(e.im)}`)}</span><span>${e.l?(e.l[0]>0?on?'התחלתם בדיוק על הכיוון היציב, ולכן המצב חוזר לראשית. כל סטייה קטנה תברח.':'יש ערך עצמי חיובי: המצב בורח לאורך הכיוון שלו.':'הכול שלילי: כל מסלול חוזר לראשית.'):e.re<0?'סיבוב עם דעיכה: ספירלה לראשית.':'סיבוב בלי דעיכה: מסלול סגור.'}</span><span>${L('x(t)')} = ${N(n.map(v=>fx(v)).join(', '))}</span>`};
   $('A').onchange=draw;$('t').oninput=draw;$('ev').onclick=()=>{const v=M.eig2(MATS[+$('A').value][1]).v;const w=v[k++%v.length],q=2.2/hypot(...w);x0=w.map(a=>a*q);draw()};
-  P.drag((x,y)=>{x0=[x,y].map(v=>Math.max(-3,Math.min(3,v)));draw()},()=>[x0]);wire(root);draw();redraw=draw;
+  P.drag((x,y)=>{x0=[x,y].map(v=>Math.max(-3,Math.min(3,v)));draw()},()=>[x0]);$('c').addEventListener('pointerup',()=>draw());$('c').addEventListener('pointercancel',()=>draw());wire(root);draw();redraw=draw;
 }
 let redraw=null;
 export function openLab(id,root){redraw=null;({rlc,time,conv,bode,poles,state})[id](root)}
