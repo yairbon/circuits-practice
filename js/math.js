@@ -73,7 +73,7 @@ export function fitMath(root){
   // Reading and writing alternate in whole passes: one layout per pass, not one per formula.
   const width=m=>m.getBoundingClientRect().width;let l=[...root.querySelectorAll('.m')];
   for(const m of l){m.classList.remove('long');if(m.style.fontSize)m.style.fontSize=''}
-  l=l.map(m=>({m,W:m.closest('.box,.opt>span:last-child,td,p,div')?.clientWidth})).filter(x=>x.W);
+  l=l.map(m=>({m,W:m.closest('.box,.opt>span:last-child,summary>span:last-child,td,p,h1,h2,h3,h4,div')?.clientWidth})).filter(x=>x.W);
   // Short formulas stay on one line; a long one may break between terms, and scrolls only if one term is too wide.
   for(const x of l)x.m.classList.add('nb');
   for(const x of l)x.w=width(x.m);

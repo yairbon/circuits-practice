@@ -103,7 +103,7 @@ function clean(src,f){
 }
 const unitTex=u=>!u?'':u==='°'?'^{\\circ}':u.endsWith('Ω')?`\\,\\mathrm{${u.slice(0,-1).replace(/[µμ]/,'\\mu ')}}\\Omega`:`\\,\\mathrm{${u.replace(/[µμ]/,'\\mu ')}}`;
 /** 3/2t and q/p t are read as a fraction times t. */
-const loose=(l,V)=>RegExp(`\\d\\s*/\\s*\\d+(\\.\\d+)?\\s*[(${V.join('')}]|[a-z]\\s*/\\s*[a-z]\\s+[(${V.join('')}]`,'i').test(l);
+const loose=(l,V)=>RegExp(`${V.includes('s')?'\\d':'[\\da-z)]'}\\s*/\\s*\\d+(\\.\\d+)?\\s*[(${V.join('')}]|[a-z]\\s*/\\s*[a-z]\\s*[(${V.join('')}]`,'i').test(l);
 /** How the text is understood, for the preview. */
 export const show=(src,f)=>{const {l,u}=clean(src,f),V=f.v||[];return toTex(parse(l,V,!loose(l,V),1))+unitTex(u)};
 /** Returns {ok,tex,hint,soft}. soft: a remark on the way it is written, not a mistake. Throws Bad when the text is not an expression. */
@@ -113,14 +113,15 @@ export function check(src,f){
   const right=u=>fine(u)&&(same(u,c)||f.deg&&turn(u[0],c[0])||f.pm&&same(u,c.map(neg)));
   for(const [tight,wide,open] of (loose(l,V)?[[false,1],[true,1],[true,1,false],[false,0],[true,0],[true,0,false]]:[[true,1],[false,1],[true,1,false],[true,0],[false,0],[true,0,false]])){
     const n=parse(l,V,tight,wide,open),u=val(n);
-    if(right(u))return{ok:true,tex:out(n)};
+    // 1/2(s+1) that is right only as 1/(2(s+1)) is not what the preview showed.
+    if(right(u))return tight&&reads.length&&loose(l,V)?{ok:false,soft:true,tex:out(reads[0].n),hint:'כתבו את כל המכנה בסוגריים, למשל $1/(2(s+1))$. בלי סוגריים השבר מכפיל את מה שאחריו.'}:{ok:true,tex:out(n)};
     reads.push({n,u});
   }
   const {n,u}=reads[0],say=(h,m=n,soft)=>({ok:false,tex:out(m),hint:h,soft});
   if(point&&right(val(parse(point,V))))return say('הפסיק נקרא כאן כמפריד אלפים. אם התכוונתם לשבר עשרוני, כתבו נקודה, למשל $1.234$.',n,true);
   if(/\^\s*[-+]?[^()]*[*/]/.test(l))for(const [a,b] of [[true,true],[true,false],[false,true]]){const m=parse(l,V,a,2,b),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את כל המעריך בסוגריים, למשל $e^{(-t/2)}$. בלי סוגריים החילוק והכפל לא נכנסים למעריך.',n,true)}
-  const round=l.replace(/(log|√|sqrt)\s*(\d*\.?\d+\s*\/\s*\d*\.?\d+)/gi,'$1($2)').replace(/(sin|cos|tan)\s*(\d*\.?\d*\s*\*?\s*[a-z]\s*\/\s*\d+|\d*\.?\d+\s*\*\s*[a-z])/gi,'$1($2)');
-  if(round!==l){const m=parse(round,V),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את מה שבתוך הפונקציה בסוגריים, למשל $\\cos(2t)$.',n,true)}
+  const round=l.replace(/(log)\s*(\d*\.?\d+\s*\/\s*\d*\.?\d+)/gi,'$1($2)').replace(/(√|sqrt)\s*(1\s*\/\s*\d*\.?\d+)/gi,'$1($2)').replace(/(sin|cos|tan)\s*(\d*\.?\d*\s*\*?\s*[a-z]\s*\/\s*\d+|\d*\.?\d+\s*\*\s*[a-z])/gi,'$1($2)');
+  if(round!==l){const m=parse(round,V),w=val(m);if(fine(w)&&same(w,c))return say('כתבו את מה שבתוך הפונקציה בסוגריים, למשל '+(/log|√|sqrt/i.test(l)?'$\\log(8/21)$ או $\\sqrt{(1/2)}$':'$\\cos(2t)$')+'.',n,true)}
   if(!fine(u))return say('הביטוי לא מוגדר באחת הנקודות שבדקתי. בדקו חלוקה באפס.');
   for(const [e,h] of f.h||[]){const w=vals(parse(e,V,false),f),m=reads.find(x=>fine(x.u)&&same(x.u,w));if(m)return say(h,m.n)}
   if(vague)return say('לא ברור אם ה־$e$ כאן הוא חזקה של 10 או הבסיס $e$. כתבו $10^{3}$ או $e^{(-3t)}$.',n,true);
