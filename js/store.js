@@ -33,8 +33,8 @@ export function grade(id,g){
   if(g==='good'&&e?.status==='open'&&daysTo(e.due,now)<=0){e.step++;e.updatedAt=now;if(e.step>=GAPS.length)e.status='resolved';else e.due=plan(now,GAPS[e.step])}
   save();
 }
-/** First attempt of each stage, for the weakness map. Only an attempt on another day, or a corrected score (fix), replaces it. */
-export function recordStep(id,k,good,fix){const now=Date.now(),o=S.steps[id];if(!fix&&o&&k in o&&new Date(o[k+'At']??o.updatedAt).toDateString()===new Date(now).toDateString())return;S.steps[id]={...o,[k]:good?1:0,[k+'At']:now,updatedAt:now};save()}
+/** First attempt of each stage, for the weakness map. Only an attempt on another day, or a corrected score (fix), replaces it. Returns whether it was written. */
+export function recordStep(id,k,good,fix){const now=Date.now(),o=S.steps[id];if(!fix&&o&&k in o&&new Date(o[k+'At']??o.updatedAt).toDateString()===new Date(now).toDateString())return false;S.steps[id]={...o,[k]:good?1:0,[k+'At']:now,updatedAt:now};save();return true}
 /** best is given when the score of the same attempt is corrected. */
 export function saveExam(id,score,of,best){const b=S.exams[id];S.exams[id]={score,of,best:Math.max(score,best??b?.best??0),n:(b?.n||0)+(best==null||!b?1:0),updatedAt:Date.now()};save()}
 export function card(id,known){const b=S.cards[id]?.box||0;S.cards[id]={box:known?Math.min(4,b+1):0,updatedAt:Date.now()};save()}
@@ -51,7 +51,11 @@ export const openErrors=()=>Object.entries(S.errors).filter(([,e])=>e.status==='
 export const daysTo=(t,now=Date.now())=>Math.round((new Date(t).setHours(0,0,0,0)-new Date(now).setHours(0,0,0,0))/DAY);
 export const dueErrors=(now=Date.now())=>openErrors().filter(([,e])=>daysTo(e.due,now)<=0);
 export const exportData=()=>({kind:PROGRESS,course:COURSE.id,version:1,exportedAt:new Date().toISOString(),errors:S.errors,progress:S.progress,steps:S.steps,exams:S.exams,cards:S.cards,path:S.path,exam:S.settings.exam||''});
-/** Newest record per question wins, so importing in either direction never loses later work. */
+/** The newest record of a question wins, but what only the other device knows is kept: each stage has its own time, an open mistake keeps all its kinds, and a note is not replaced by an empty one. */
+const at=(o,k)=>o&&k in o?o[k+'At']??o.updatedAt:-1;
+const join={steps:(a,b)=>{const o={updatedAt:Math.max(a.updatedAt,b.updatedAt)};for(const k of ['first','trap','solve']){const s=at(b,k)>at(a,k)?b:a;if(k in s){o[k]=s[k];o[k+'At']=at(s,k)}}return o},
+  errors:(a,b)=>{const [n,o]=b.updatedAt>a.updatedAt?[b,a]:[a,b];return {...n,kinds:n.status==='open'&&o.status==='open'?[...new Set([...n.kinds,...o.kinds])]:n.kinds,note:n.note||o.note||''}},
+  exams:(a,b)=>({...(b.updatedAt>a.updatedAt?b:a),best:Math.max(a.best??0,b.best??0),n:Math.max(a.n||0,b.n||0)})};
 export function importData(d){
   if(d?.kind!==PROGRESS||d.course!==COURSE.id||d.version!==1||typeof d.errors!=='object'||typeof d.progress!=='object') throw Error('format');
   let n=0;
@@ -59,8 +63,8 @@ export function importData(d){
     if(!(k==='cards'?/^[A-Za-z0-9:_-]{1,60}$/:/^[A-Za-z0-9-]{1,24}$/).test(id)||id==='__proto__'||id==='constructor'||typeof v!=='object'||!v||!Number.isFinite(v.updatedAt)) continue;
     if(k==='errors'&&!(Array.isArray(v.kinds)&&Number.isFinite(v.due)&&['open','resolved','removed'].includes(v.status))) continue;
     if(k!=='errors'&&Object.entries(v).some(([a,x])=>a==='last'?!['good','partial','bad'].includes(x):!Number.isFinite(x))) continue;
-    const old=S[k][id];if(!old||v.updatedAt>old.updatedAt){S[k][id]=k==='errors'?{...tidy(v),kinds:v.kinds.map(String),note:String(v.note||'')}:v;n++}
-    if(k==='exams'&&old)S.exams[id]={...S.exams[id],best:Math.max(old.best??0,v.best??0),n:Math.max(old.n||0,v.n||0)};
+    const old=S[k][id],w=k==='errors'?{...tidy(v),kinds:v.kinds.map(String),note:String(v.note||'')}:v,z=!old?w:join[k]?join[k](old,w):w.updatedAt>old.updatedAt?w:old;
+    if(JSON.stringify(z)!==JSON.stringify(old)){S[k][id]=z;n++}
   }
   if(!S.settings.exam&&/^\d{4}-\d\d-\d\d$/.test(d.exam))S.settings.exam=d.exam;
   save();return n;

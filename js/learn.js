@@ -81,8 +81,12 @@ export const modes=k=>`<nav class="seg wideseg modes" aria-label="סוג התר�
 export const hintBox=(l,n)=>`<div class="hints">${l.slice(0,n).map((h,i)=>`<div class="hint box" tabindex="-1"><b>רמז${l.length>1?` ${i+1}`:''}</b><p>${rich(h)}</p></div>`).join('')}${n<l.length?`<button class="btn text" data-hint>${!n?l.length>1?`רמז (1 מתוך ${l.length})`:'רמז':'עוד רמז'}</button>`:''}</div>`;
 
 /* ---------- quick drill ---------- */
-let D=null;
+// The round survives a reload: a phone may drop the page while another app is open.
+const RK=key('round');let D=null;
+const keepD=()=>{try{D?sessionStorage.setItem(RK,JSON.stringify(D,(k,v)=>v instanceof Set?[...v]:v)):sessionStorage.removeItem(RK)}catch{}};
+try{D=JSON.parse(sessionStorage.getItem(RK));if(!Array.isArray(D?.l)||!Number.isInteger(D.i))D=null;else if(D.p)D.p=new Set(D.p)}catch{D=null}
 export function drill(c){
+  keepD();
   c.view.className='';
   if(!D){
     c.view.innerHTML=`<h1>תרגול</h1>${modes('drill')}<div class="kinds">${[['tool','איזה כלי פותח?','עשר שאלות מנושאי הליבה. רק בוחרים את הצעד הראשון, בלי לפתור. בערך חמש דקות.'],['trap','איפה המלכודת?','אותו רעיון, על הטעות הנפוצה בכל שאלה.'],['thm','משפטים ותנאים','אילו תנאים חייבים לבדוק, והאם השימוש במשפט תקין. עשר שאלות קצרות מתוך '+c.G.theorems.length+' המשפטים של הקורס.'],['cards','כרטיסיות נוסחאות','רואים צד אחד, אומרים בקול את השני, ומגלים. מה שלא ידעתם חוזר ראשון.']].map(([k,h,p])=>`<button data-d="${k}" ${c.qs.length||k==='thm'||k==='cards'?'':'disabled'}><b>${h}</b><span>${p}</span></button>`).join('')}</div>${c.qs.length?'':'<p class="mute">שני התרגולים הראשונים ייפתחו אחרי טעינת השאלות.</p>'}`;
@@ -131,7 +135,7 @@ function thmItem(c,x){
   return `<section class="panel ${side}"><p class="mute">${rich(t.name)}, ${wk(t)}</p><div class="box case">${rich(k.t)}</div></section>${f?'':hintBox(['התנאים שצריך לבדוק: '+t.cond.join('; ')+'.'],D.hint||0)}<section class="stage live"><h2>השימוש במשפט תקין?</h2><div class="grade two">${[[1,'תקין'],[0,'לא תקין']].map(([v,l])=>`<button class="btn ${f?(k.ok===!!v?'right':D.u===!!v?'wrong':''):''}" data-u="${v}" ${f?'disabled':''}>${l}</button>`).join('')}</div>${f?`<div class="say box ${D.good?'ok':'bad'}"><b>${D.good?'נכון.':k.ok?'השימוש דווקא תקין.':'השימוש לא תקין.'}</b> ${rich(k.w)}</div>${thmHTML(t)}${nx}`:''}</section>`;
 }
 const bar=()=>`<div class="row sp"><span class="mute">${D.i+1} מתוך ${D.l.length}</span><span>${D.k==='cards'?'':'<button class="btn text" data-why>אינטואיציה</button>'}<button class="btn text" data-stop>סיום</button></span></div><div class="track thin"><i style="width:${D.i/D.l.length*100}%"></i></div>`;
-function end(c){const {ok,l}=D;D=null;c.view.innerHTML=`<h1>${ok} מתוך ${l.length}</h1><section class="panel"><p>${ok===l.length?'הכול נכון.':'מה שלא יצא נשמר, ויחזור בסבב הבא.'}</p><div class="row"><a class="btn main" href="#/drill" data-again>עוד סבב</a><a class="btn" href="#/">לדף הבית</a></div></section>`;c.view.onclick=e=>{if(e.target.closest('[data-again]')){e.preventDefault();drill(c);scrollTo(0,0)}}}
+function end(c){const {ok,l}=D;D=null;keepD();c.view.innerHTML=`<h1>${ok} מתוך ${l.length}</h1><section class="panel"><p>${ok===l.length?'הכול נכון.':'מה שלא יצא נשמר, ויחזור בסבב הבא.'}</p><div class="row"><a class="btn main" href="#/drill" data-again>עוד סבב</a><a class="btn" href="#/">לדף הבית</a></div></section>`;c.view.onclick=e=>{if(e.target.closest('[data-again]')){e.preventDefault();drill(c);scrollTo(0,0)}}}
 
 /* ---------- simulation: questions of the course put together, with a clock ---------- */
 const XK=key('exam');let X=null,C=null;const readX=()=>{try{X=JSON.parse(localStorage.getItem(XK));if(!X?.id||!Array.isArray(X.qs)||!X.pt)X=null}catch{X=null}};readX();
@@ -140,7 +144,7 @@ globalThis.addEventListener?.('storage',e=>{if(e.key===XK||e.key===null){readX()
 export const busy=()=>!!D||!!X&&!X.done&&/^#\/exam\//.test(location.hash);
 /** The simulation whose clock is running. */
 export const running=c=>X&&!X.done&&X.qs.every(q=>c.byId[q])?{id:X.id,label:c.topics.exams.find(e=>e.id===X.id)?.label||'סימולציה אקראית',left:Math.round((X.start+X.min*6e4-Date.now())/6e4)}:null;
-export const reset=()=>{D=X=null;keepX()};
+export const reset=()=>{D=X=null;keepX();keepD()};
 const keepX=()=>{try{X?localStorage.setItem(XK,JSON.stringify(X)):localStorage.removeItem(XK)}catch{}};
 let tick;export const stopTick=()=>clearInterval(tick);
 export const BASE=[90,120,180],EXTRA=[0,25,50],minutes=(base,extra)=>Math.round(base*(1+extra/100));
@@ -151,6 +155,8 @@ export function mix(c,week=COURSE.weeks,rnd=Math.random){
 }
 export const share=n=>Array.from({length:n},(_,i)=>Math.floor(100/n)+(i<100%n?1:0));
 const NOTE='זו לא בחינה אמיתית. בתיקיית הקורס אין בחינות קודמות, ולכן הסימולציה מורכבת משאלות של התרגולים וההרצאות, והניקוד בה הוא חלוקה שווה שלי.';
+/** After a redraw the keyboard goes on from the same place. */
+const onto=(v,s)=>{const e=v.querySelector(s);if(e){if(!e.matches('button'))e.tabIndex=-1;e.focus({preventScroll:true})}};
 export function exam(c,id){
   C=c;
   const {view}=c,sim=c.topics.exams.find(e=>e.id===id)||(id==='R'?{id:'R',label:'סימולציה אקראית',about:'שאלה אחת מכל חלק של הקורס.'}:null);
@@ -164,25 +170,26 @@ export function exam(c,id){
     const val=k=>+view.querySelector(`#${k} [aria-pressed=true]`).dataset.m,sum=()=>view.querySelector('#sum').textContent=`סך הכול ${minutes(val('base'),val('extra'))} דקות.`;sum();
     view.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
       if(d.m){for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);if(d.k==='to')wkTo=+d.m;else S.setSetting(d.k,+d.m);sum()}
-      else if('begin' in d){const m=sim.qs?{qs:sim.qs,pts:sim.pts}:mix(c,wkTo);X={id,...m,start:Date.now(),min:minutes(val('base'),val('extra')),pt:{},done:false};keepX();exam(c,id);fitMath(view);scrollTo(0,0)}};return}
+      else if('begin' in d){const m=sim.qs?{qs:sim.qs,pts:sim.pts}:mix(c,wkTo);X={id,...m,start:Date.now(),min:minutes(val('base'),val('extra')),pt:{},done:false};keepX();exam(c,id);fitMath(view);scrollTo(0,0);if(!e.detail)onto(view,'h2')}};return}
   const l=X.qs.map((q,i)=>[String(i+1),c.byId[q],X.pts[i]]),got=l.reduce((a,[r])=>a+(X.pt[r]||0),0),left=l.filter(([r])=>X.pt[r]==null).length;
   view.innerHTML=`<div class="clock" id="clock"><b>${esc(sim.label)}</b><span id="tm" dir="ltr"></span></div>${X.done?`<section class="panel ${left?'':'tm'}"><h1>${got} מתוך 100</h1><p>${left?`נשארו ${left===1?'שאלה אחת':`${left} שאלות`} בלי ניקוד. פתחו את הפתרון, השוו לדף שלכם ובחרו כמה קיבלתם.`:'הניקוד נשמר. שאלות שלא קיבלו ניקוד מלא נכנסו לבנק הטעויות.'}</p>${X.look?`<p class="mute">${(n=>n===1?'נעזרתם באינטואיציה בשאלה אחת.':`נעזרתם באינטואיציה ב־${n} שאלות.`)(Object.keys(X.look).length)}</p>`:''}</section>`:''}
   ${l.map(([r,q,p])=>`<section class="panel ${c.side(q.exam_archetype)}"><div class="bar"><h2>שאלה ${r}</h2><b>${p} נקודות</b></div><div class="box">${bodyOf(q)}</div><button class="btn text" data-why="${r}">אינטואיציה</button>
    ${X.done?`<p class="mute">${esc(q.source.label)}</p><details class="sol" ${X.op===r?'open':''} data-op="${r}"><summary>הפתרון המלא</summary>${solution(q)}</details><h3>כמה נקודות?</h3><div class="grade five">${[0,.25,.5,.75,1].map(k=>{const v=Math.round(p*k*2)/2;return `<button class="btn ${X.pt[r]===v?'main':''}" data-r="${r}" data-p="${v}">${v}</button>`}).join('')}</div>`:''}</section>`).join('')}
-  <div class="go">${X.done?`<button class="btn main" data-close>${left?'סגירה בלי שמירה':'סיום'}</button>`:'<button class="btn main" data-end>סיימתי, לפתרונות</button><button class="btn" data-quit>ביטול</button>'}</div>`;
+  <div class="go">${X.done?left?'<button class="btn main" data-goto>לשאלה הבאה בלי ניקוד</button><button class="btn text" data-close>סגירה בלי שמירה</button>':'<button class="btn main" data-close>סיום</button>':'<button class="btn main" data-end>סיימתי, לפתרונות</button><button class="btn" data-quit>ביטול</button>'}</div>`;
   const clock=()=>{const e=document.querySelector('#tm');if(!e||!X)return stopTick();const s=X.done?0:X.start+X.min*6e4-Date.now(),a=Math.abs(s)/1e3|0;e.textContent=X.done?'':`${s<0?'+':''}${a/3600|0}:${String((a/60|0)%60).padStart(2,'0')}:${String(a%60).padStart(2,'0')}`;e.className=s<0?'late':''};
   stopTick();clock();if(!X.done)tick=setInterval(clock,1000);
   view.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;let top=false;
     if(!X)return exam(c,id);
+    if('goto' in d){const r=l.find(([r])=>X.pt[r]==null)[0],s=view.querySelector(`[data-r="${r}"]`).closest('section');s.tabIndex=-1;s.focus({preventScroll:true});return s.scrollIntoView({block:'start'})}
     if(d.why){if(!X.done){(X.look??={})[d.why]=1;keepX()}return c.pane('אינטואיציה',ideaHTML(c,l.find(x=>x[0]===d.why)[1]))}
     if(d.p!=null){X.pt[d.r]=+d.p;X.op=null;if(l.every(([r])=>X.pt[r]!=null)){const s=l.reduce((a,[r])=>a+X.pt[r],0);
       // Changing a score later corrects this attempt; it is not a new one.
       if(!X.log){X.log={};X.best=S.state().exams[id]?.best||0;X.had=l.map(x=>x[1].id).filter(i=>S.state().errors[i]?.status==='open');S.saveExam(id,s,100)}else S.saveExam(id,s,100,X.best);
-      for(const [r,q,p] of l){const k=X.pt[r]/p,g=k===1?'good':k>=.5?'partial':'bad',was=X.log[r];if(g===was)continue;X.log[r]=g;if(g==='good'){if(was&&!X.had.includes(q.id))S.closeError(q.id)}else if(!was||was==='good')S.logError(q.id,'solve');S.grade(q.id,g);S.recordStep(q.id,'solve',k===1,true)}c.due()}}
-    else if(('end' in d||'quit' in d||('close' in d&&left))&&!d.sure){d.sure=1;b.textContent='לחיצה נוספת לאישור';return}
+      for(const [r,q,p] of l){const k=X.pt[r]/p,g=k===1?'good':k>=.5?'partial':'bad',was=X.log[r];if(g===was)continue;X.log[r]=g;if(g==='good'){if(was&&!X.had.includes(q.id))S.closeError(q.id)}else if(!was||was==='good')S.logError(q.id,'solve');S.grade(q.id,g);(X.rec??={})[r]=S.recordStep(q.id,'solve',k===1,X.rec[r])||X.rec[r]}c.due()}}
+    else if(('end' in d||'quit' in d||('close' in d&&left))&&!d.sure){d.sure=1;b.textContent='close' in d?'הניקוד שנתתם יימחק. לחיצה נוספת לאישור':'לחיצה נוספת לאישור';return}
     else if('end' in d){X.done=true;top=true}
     else{X=null;keepX();location.hash='#/exam';return}
-    keepX();const y=scrollY;exam(c,id);fitMath(view);scrollTo(0,top?0:y)};
+    keepX();const y=scrollY;exam(c,id);fitMath(view);scrollTo(0,top?0:y);if(!e.detail)onto(view,d.p!=null?`[data-r="${d.r}"][data-p="${d.p}"]`:'h1')};
   for(const t of view.querySelectorAll('details'))t.ontoggle=()=>{fitMath(t);if(t.open&&t.dataset.op)X.op=t.dataset.op};
 }
 function examList(c){

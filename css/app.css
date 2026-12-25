@@ -235,3 +235,6 @@ section+section.stage,.stage{margin:20px 0 0;scroll-margin:64px 0 96px;outline:0
 .src{color:var(--mute);font-size:.92rem;margin:-6px 0 6px}.src.on{color:var(--act);font-weight:600}.freq .mute{font-weight:400}
 .big .high i{background:var(--act)}.big .low i{background:var(--mute)}
 .lab .seg{flex-wrap:wrap}.lab canvas{margin-bottom:4px}.lab h3{margin-top:4px}
+
+/* The clock of a simulation covers the top of the page. */
+.clock~.panel{scroll-margin-top:68px}

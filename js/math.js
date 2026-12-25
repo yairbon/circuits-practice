@@ -27,7 +27,7 @@ export function para(s){
   return L.map(x=>`<p class="ln">${rich(x)}</p>`).join('');
 }
 const toks=s=>s.match(/\\[a-zA-Z]+|\\[\s\S]|[\s\S]/g)||[];
-const OPEN=['{','\\left','\\begin'],CLOSE=['}','\\right','\\end'],REL=['=','\\le','\\ge','\\sim','\\xrightarrow'];
+const OPEN=['{','\\left','\\begin'],CLOSE=['}','\\right','\\end'],ARROW=['\\Longrightarrow','\\Rightarrow','\\implies'],REL=['=','\\le','\\ge','\\sim','\\xrightarrow'];
 /** Rewrites a formula that is too wide as short lines: a new line before each further "=", at level 2 also between terms of a long sum, and at level 3 also inside one pair of large brackets. */
 export function lines(t,level=1){
   const m=t.match(/^\s*\\begin\{aligned\}([\s\S]*)\\end\{aligned\}([\s\S]*)$/),body=m&&!m[1].includes('\\begin{aligned}')?m[1]+m[2]:t;
@@ -43,7 +43,7 @@ export function lines(t,level=1){
       if(k==='\\\\'){push(false);rel=0;par=0;continue}
       if(k==='\\quad'&&(last===','||last===';')&&!par){push(false);rel=0;continue}
       if(k==='&'){if(!cur.trim())cont=true;continue}
-      if(k==='\\qquad'||k==='\\Longrightarrow'){push(false);rel=0;if(k==='\\qquad')continue}
+      if(k==='\\qquad'||ARROW.includes(k)){push(false);rel=0;if(k==='\\qquad')continue}
       else if(REL.includes(k)){if(cur.replace(/\\quad|\s/g,'')&&(rel||cont||level>1&&size(cur)>12))push(true);rel++}
       else if(level>1&&!par&&(k==='+'||k==='-')&&last&&!REL.includes(last)&&size(cur)>(level>2?7:14))push(true);
     }
