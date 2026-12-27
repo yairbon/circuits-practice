@@ -30,7 +30,7 @@ export function circ(src,o={}){
     const put=d=>out.push(`<g transform="translate(${mx.toFixed(1)} ${my.toFixed(1)}) rotate(${ang.toFixed(1)})">${d}</g>`);
     // Labels sit above a horizontal element and to the right of a vertical one, unless a side is given.
     const vert=Math.abs(uy)>.9,diag=!vert&&Math.abs(uy)>.1,far=k==='V'||k==='I'||k==='E'||k==='G'?26:k==='B'||k==='C'?22:16;
-    const tag=(s,d=far)=>{if(vert)side==='L'?text(mx-d,my+7,s,'end'):text(mx+d,my+7,s,'start');else if(diag){const left=(side||(ux*uy<0?'L':'R'))==='L',g=(left?-1:1)*Math.sign(uy)*(d+2);text(mx+uy*g,my-ux*g+7,s,left?'end':'start')}else text(mx,side==='B'?my+d+12:my-d+2,s)};
+    const tag=(s,d=far)=>{if(vert)side==='L'?text(mx-d,my+7,s,'end'):text(mx+d,my+7,s,'start');else if(diag){const left=(side||(ux*uy<0?'L':'R'))==='L',g=(left?-1:1)*Math.sign(uy)*(d+2);text(mx+uy*g,my-ux*g+7,s,left?'end':'start')}else text(mx,side==='B'?my+d+12:my-d+(s.includes('_')?-3:2),s)};
     const sign=(s,q,r=0)=>`<text class="sg" x="${(mx+ux*q-uy*r).toFixed(1)}" y="${(my+uy*q+ux*r+6).toFixed(1)}" text-anchor="middle">${s}</text>`;
     if(k==='1'){out.push(`<path class="zr" d="M${x} ${y}L${X} ${Y}"/>`);tag('0V',14);continue}
     if(k==='0'){lead(17);put('<circle class="op" cx="-15" r="5"/><circle class="op" cx="15" r="5"/>');tag('0A',16);continue}

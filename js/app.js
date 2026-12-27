@@ -25,7 +25,7 @@ const lastOpen=()=>{try{const x=JSON.parse(localStorage.getItem(LK));return whol
 function keepLast(q,A){if(finished(q,A)){if(lastOpen()?.id===q.id)forget()}else if(A.hint||A.first!==null||A.tried.first.length)try{localStorage.setItem(LK,JSON.stringify({id:q.id,A,s:session}))}catch{}}
 /** Opening a question from a list starts it afresh if it was already finished, or if only a part of it was being reviewed. */
 const renew=id=>{if(tries[id]&&byId[id]&&(tries[id].only||finished(byId[id],tries[id]))){delete tries[id];if(lastOpen()?.id===id)forget()}};
-const SRC={tutorial:'תרגולים',lecture:'הרצאות'};
+const SRC={tutorial:'תרגולים',lecture:'הרצאות',homework:'תרגילי בית'};
 const LV={high:'חשיבות גבוהה',medium:'חשיבות בינונית',low:'חשיבות נמוכה'};
 const NEW={first:null,trap:null,mc:null,tried:{first:[],trap:[],mc:[]},shown:{},hold:null,steps:0,graded:null,ans:[],res:[],miss:0,hint:0};
 const KIND={first:'הכלי הפותח',trap:'מלכודת',solve:'פתרון'};

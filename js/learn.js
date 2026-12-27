@@ -43,7 +43,7 @@ function pathHTML(c){
   // A question sits in the week where the last of its topics is taught, under every topic of that week it needs.
   const mark=q=>P[q.id]?`<span class="st ${P[q.id].last==='good'?'ok':'half'}">${P[q.id].last==='good'?'נפתר':'לחזור'}</span>`:'';
   const ask=q=>`<li><button class="qlink" data-q="${q.id}"><span>${rich(q.title)}<small>${esc(q.source.label)}</small></span>${mark(q)}</button></li>`;
-  const kind={tutorial:0,lecture:1},inWeek=w=>c.qs.filter(q=>q.week===w).sort((a,b)=>kind[a.source.type]-kind[b.source.type]||a.id.localeCompare(b.id,'en',{numeric:true}));
+  const kind={tutorial:0,lecture:1,homework:2},inWeek=w=>c.qs.filter(q=>q.week===w).sort((a,b)=>kind[a.source.type]-kind[b.source.type]||a.id.localeCompare(b.id,'en',{numeric:true}));
   const row=(t,W)=>{const q=W.filter(x=>x.topics.includes(t.id)),later=c.qs.filter(x=>x.topics.includes(t.id)&&x.week>t.week).length;
     const more=later?`${later===1?'עוד שאלה אחת':`עוד ${later} שאלות`} עם הנושא הזה מחכות בשבועות הבאים, כי צריך בהן גם חומר מאוחר יותר.`:'';
     return `<li class="${done(t)?'on':t===nx?'cur':''}"><a href="#/guide/${t.id}"><h3>${esc(t.name)}</h3><div class="meta">${pri(t)}<span>${often(t)}</span></div><p class="box">${rich(c.G.guides[t.id].imp)}</p></a>${q.length?`<details class="wq"><summary>${q.length===1?'שאלה אחת':`${q.length} שאלות`} לשבוע הזה</summary><ol>${q.map(ask).join('')}</ol>${more?`<p class="mute">${more}</p>`:''}</details>`:c.qs.length?`<p class="mute wn">${more||'במאגר אין שאלה על הנושא הזה.'}</p>`:''}</li>`};
@@ -154,7 +154,7 @@ export function mix(c,week=COURSE.weeks,rnd=Math.random){
   return {qs:l,pts:share(l.length)};
 }
 export const share=n=>Array.from({length:n},(_,i)=>Math.floor(100/n)+(i<100%n?1:0));
-const NOTE='זו לא בחינה אמיתית. בתיקיית הקורס אין בחינות קודמות, ולכן הסימולציה מורכבת משאלות של התרגולים וההרצאות, והניקוד בה הוא חלוקה שווה שלי.';
+const NOTE='זו לא בחינה אמיתית. בתיקיית הקורס אין בחינות קודמות, ולכן הסימולציה מורכבת משאלות של התרגולים, ההרצאות ותרגילי הבית, והניקוד בה הוא חלוקה שווה שלי.';
 /** After a redraw the keyboard goes on from the same place. */
 const onto=(v,s)=>{const e=v.querySelector(s);if(e){if(!e.matches('button'))e.tabIndex=-1;e.focus({preventScroll:true})}};
 export function exam(c,id){
