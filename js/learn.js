@@ -8,7 +8,10 @@ const HEB='אבגדהו';
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ---------- the course path and the guides ---------- */
-export const wk=x=>`שבוע ${x.week}`;
+/** The course is ordered by its tutorials; the units after the last one have none. The field in the data is still called week. */
+export const unit=w=>`${w<=COURSE.tutorials?'תרגול':'יחידה'} ${w}`,wk=x=>unit(x.week);
+/** Beside the source of a question, which for a tutorial question already names the unit. */
+export const place=q=>q.source.type==='tutorial'?'':`<span>ביחידה של ${unit(q.week).replace(/^יחידה /,'מרחב המצב, ')}</span>`;
 /** The wording of a question with its circuit and its given graph. */
 export const bodyOf=q=>rich(q.body)+circ(q.circ)+(q.given?fig(q.given):'');
 const PRI={high:'חשיבות גבוהה',medium:'חשיבות בינונית',low:'חשיבות נמוכה'},pri=t=>`<span class="pri ${t.frequency}">${PRI[t.frequency]}</span>`;
@@ -16,7 +19,7 @@ const often=t=>esc(t.where);
 const done=t=>!!S.state().path[t.id]?.done;
 /** The first topic that was not marked as studied, in the order of the course. */
 export const nextTopic=c=>c.topics.topics.find(t=>!done(t));
-/** Week of the running semester, or 0 outside it. */
+/** The unit of this week of the semester, one tutorial a week, or 0 outside it. */
 export const thisWeek=(c,now=Date.now())=>{const n=Math.floor((now-new Date(c.topics.start+'T00:00'))/6048e5)+1;return n>=1&&n<=COURSE.weeks?n:0};
 export const guideHTML=(c,id)=>{const t=c.TD[id],g=c.G.guides[id];if(!g)return '';const ex=g.ex&&c.byId[g.ex],n=c.qs.filter(q=>q.topics.includes(id)).length,th=c.G.theorems.filter(x=>x.topics.includes(id));
   return `<div class="meta"><span>${wk(t)}</span>${pri(t)}<span>${often(t)}</span></div><div class="imp box"><b>למה זה חשוב</b><p>${rich(g.imp)}</p></div><p class="lead box">${rich(g.idea)}</p>
@@ -40,18 +43,18 @@ export function guide(c,id){
 }
 function pathHTML(c){
   const T=c.topics.topics,n=T.filter(done).length,nx=nextTopic(c),now=thisWeek(c),P=S.state().progress;
-  // A question sits in the week where the last of its topics is taught, under every topic of that week it needs.
+  // A question sits under every topic of its unit that it needs. One that needs only earlier topics is listed after them.
   const mark=q=>P[q.id]?`<span class="st ${P[q.id].last==='good'?'ok':'half'}">${P[q.id].last==='good'?'נפתר':'לחזור'}</span>`:'';
   const ask=q=>`<li><button class="qlink" data-q="${q.id}"><span>${rich(q.title)}<small>${esc(q.source.label)}</small></span>${mark(q)}</button></li>`;
-  const kind={tutorial:0,lecture:1,homework:2},inWeek=w=>c.qs.filter(q=>q.week===w).sort((a,b)=>kind[a.source.type]-kind[b.source.type]||a.id.localeCompare(b.id,'en',{numeric:true}));
+  const inWeek=w=>c.qs.filter(q=>q.week===w),list=(l,h,more='')=>`<details class="wq"><summary>${h}</summary><ol>${l.map(ask).join('')}</ol>${more}</details>`,many=n=>n===1?'שאלה אחת':`${n} שאלות`;
   const row=(t,W)=>{const q=W.filter(x=>x.topics.includes(t.id)),later=c.qs.filter(x=>x.topics.includes(t.id)&&x.week>t.week).length;
-    const more=later?`${later===1?'עוד שאלה אחת':`עוד ${later} שאלות`} עם הנושא הזה מחכות בשבועות הבאים, כי צריך בהן גם חומר מאוחר יותר.`:'';
-    return `<li class="${done(t)?'on':t===nx?'cur':''}"><a href="#/guide/${t.id}"><h3>${esc(t.name)}</h3><div class="meta">${pri(t)}<span>${often(t)}</span></div><p class="box">${rich(c.G.guides[t.id].imp)}</p></a>${q.length?`<details class="wq"><summary>${q.length===1?'שאלה אחת':`${q.length} שאלות`} לשבוע הזה</summary><ol>${q.map(ask).join('')}</ol>${more?`<p class="mute">${more}</p>`:''}</details>`:c.qs.length?`<p class="mute wn">${more||'במאגר אין שאלה על הנושא הזה.'}</p>`:''}</li>`};
-  return `<p>כל הקורס לפי הסדר, משבוע 1 עד ${COURSE.weeks}. בכל נושא כתוב כמה הוא חשוב ולמה. קוראים את המדריך, מתרגלים, ומסמנים.</p>
+    const more=later?`${later===1?'עוד שאלה אחת':`עוד ${later} שאלות`} עם הנושא הזה מחכות ביחידות הבאות, כי צריך בהן גם חומר מאוחר יותר.`:'';
+    return `<li class="${done(t)?'on':t===nx?'cur':''}"><a href="#/guide/${t.id}"><h3>${esc(t.name)}</h3><div class="meta">${pri(t)}<span>${often(t)}</span></div><p class="box">${rich(c.G.guides[t.id].imp)}</p></a>${q.length?list(q,`${many(q.length)} ביחידה הזאת`,more&&`<p class="mute">${more}</p>`):c.qs.length?`<p class="mute wn">${more||'במאגר אין שאלה על הנושא הזה.'}</p>`:''}</li>`};
+  return `<p>כל הקורס לפי סדר התרגולים: יחידה לכל תרגול, ואחריהן מרחב המצב. בכל נושא כתוב כמה הוא חשוב ולמה. קוראים את המדריך, מתרגלים, ומסמנים.</p>
   <section class="focal"><h2>${!nx?'עברת על כל הקורס':n?'הנושא הבא':'מתחילים כאן'}</h2>${nx?`<h3>${esc(nx.name)}</h3><p class="mute">${wk(nx)}. ${often(nx)}.</p>`:'<p>עכשיו כדאי לפתור סימולציה מלאה, ולחזור על מה שלא יצא.</p>'}<div class="track thin" role="img" aria-label="${n} מתוך ${T.length} נושאים"><i style="width:${n/T.length*100}%"></i></div><p class="mute">${n} מתוך ${T.length} נושאים</p>${nx?`<a class="btn main" href="#/guide/${nx.id}">${n?'להמשיך':'להתחיל'}</a>`:'<a class="btn main" href="#/exam">לסימולציה</a>'}</section>
-  ${c.G.weeks.map(w=>{const l=T.filter(t=>t.week===w.w),W=inWeek(w.w),th=c.G.theorems.filter(x=>x.week===w.w),all=l.length&&l.every(done),hi=l.filter(t=>t.frequency==='high').length;
-    return `<details class="week" data-w="${w.w}" ${openW.get(w.w)??nx?.week===w.w?'open':''}><summary><span class="no ${all?'on':''}">${all?'✓':w.w}</span><span><b>${esc(w.name)}</b><small>שבוע ${w.w}${w.w===now?', השבוע בקורס':''}${hi?`. ${hi===1?'נושא אחד':`${hi===2?'שני':hi} נושאים`} בחשיבות גבוהה`:''}</small></span></summary>
-     <div><p class="mute">${esc(w.src)}</p><h4>הנושאים והשאלות</h4><ol class="topics">${l.map(t=>row(t,W)).join('')}</ol>${W.length?`<button class="btn main" data-week="${w.w}">לתרגל את השבוע (${W.length===1?'שאלה אחת':`${W.length} שאלות`})</button>`:''}${th.length?`<h4>${th.length>1?`${th.length} משפטים`:'המשפט'} של השבוע</h4>${th.map(thmHTML).join('')}`:''}</div></details>`}).join('')}
+  ${c.G.weeks.map(w=>{const l=T.filter(t=>t.week===w.w),W=inWeek(w.w),rest=W.filter(q=>!l.some(t=>q.topics.includes(t.id))),th=c.G.theorems.filter(x=>x.week===w.w),all=l.length&&l.every(done),hi=l.filter(t=>t.frequency==='high').length;
+    return `<details class="week" data-w="${w.w}" ${openW.get(w.w)??nx?.week===w.w?'open':''}><summary><span class="no ${all?'on':''}">${all?'✓':w.w}</span><span><b>${esc(w.name)}</b><small>${unit(w.w)}${w.w===now?', השבוע':''}${hi?`. ${hi===1?'נושא אחד':`${hi===2?'שני':hi} נושאים`} בחשיבות גבוהה`:''}</small></span></summary>
+     <div><p class="mute">${esc(w.src)}</p><h4>הנושאים והשאלות</h4><ol class="topics">${l.map(t=>row(t,W)).join('')}</ol>${rest.length?list(rest,`עוד ${many(rest.length)} ביחידה, על נושאים קודמים`):''}${W.length?`<button class="btn main" data-week="${w.w}">לתרגל את היחידה (${many(W.length)})</button>`:''}${th.length?`<h4>${th.length>1?`${th.length} משפטים`:'המשפט'} של היחידה</h4>${th.map(thmHTML).join('')}`:''}</div></details>`}).join('')}
   <p class="mute">${esc(c.topics.weeks_note)}</p>`;
 }
 export const sheetHTML=c=>`<div class="sheet">${c.sheet.map(({h,rows,w,p})=>`<section class="panel"><h2>${h}</h2><p class="src ${p?'on':''}">${p?`בדף הנוסחאות של הבחינה, עמ׳ ${p}`:'לא בדף של הבחינה, צריך לזכור'}</p><table>${rows.map(([a,b])=>`<tr><td style="width:26%">${rich(a)}</td><td style="max-width:0" class="box">${rich(b)}</td></tr>`).join('')}</table>${w?`<div class="note box">${rich(w)}</div>`:''}</section>`).join('')}</div>`;
@@ -65,12 +68,12 @@ export function learn(c,to){
   if(to)tab=to;c.view.className='wide';
   const body={path:()=>pathHTML(c),
     clues:()=>`<p>הרמז בנוסח השאלה, ולידו הכלי שפותח אותה. לחיצה פותחת את המדריך.</p><div class="clues">${c.G.clues.map(([a,b,t])=>`<a href="#/guide/${t}"><span class="box">${rich(a)}</span><span class="box"><b>${rich(b)}</b><small>${wk(c.TD[t])}</small></span></a>`).join('')}</div>`,
-    thms:()=>`<p>כל המשפטים לפי סדר הקורס: מה הם אומרים, מה בודקים ומה מקבלים בכל מקרה. <a href="#/drill">לתרגול המשפטים</a></p><details class="fold gloss"><summary><span>מילים וסימונים שחוזרים במשפטים</span></summary><dl class="split2">${c.G.gloss.map(x=>`<div><dt class="box">${rich(x.a)}</dt><dd class="box">${rich(x.b)}</dd></div>`).join('')}</dl></details>${c.G.weeks.map(w=>{const l=c.G.theorems.filter(x=>x.week===w.w);return l.length?`<section class="panel"><h2>שבוע ${w.w}: ${esc(w.name)}</h2>${l.map(thmHTML).join('')}</section>`:''}).join('')}`,
+    thms:()=>`<p>כל המשפטים לפי סדר הקורס: מה הם אומרים, מה בודקים ומה מקבלים בכל מקרה. <a href="#/drill">לתרגול המשפטים</a></p><details class="fold gloss"><summary><span>מילים וסימונים שחוזרים במשפטים</span></summary><dl class="split2">${c.G.gloss.map(x=>`<div><dt class="box">${rich(x.a)}</dt><dd class="box">${rich(x.b)}</dd></div>`).join('')}</dl></details>${c.G.weeks.map(w=>{const l=c.G.theorems.filter(x=>x.week===w.w);return l.length?`<section class="panel"><h2>${unit(w.w)}: ${esc(w.name)}</h2>${l.map(thmHTML).join('')}</section>`:''}).join('')}`,
     sheet:()=>`<p class="mute">לפי שני דפי הנוסחאות של הקורס. בכל לוח כתוב אם הוא מופיע בדף שמחלקים בבחינה, או שצריך לזכור אותו.</p>${sheetHTML(c)}`}[tab]();
   c.view.innerHTML=`<h1>לימוד</h1><div class="seg wideseg">${[['path','מסלול'],['thms','משפטים'],['clues','איזה כלי'],['sheet','נוסחאות']].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${n}</button>`).join('')}</div>${body}`;
   c.view.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
     if(d.tab)location.replace('#/'+(d.tab==='sheet'?'formulas':d.tab))
-    else if(d.week||d.q){const w=+d.week||c.byId[d.q].week,ids=c.qs.filter(q=>q.week===w).map(q=>q.id),P=S.state().progress;c.start(d.q?[d.q,...ids.filter(i=>i!==d.q&&!P[i])]:[...ids].sort((x,y)=>!!P[x]-!!P[y]),`שבוע ${w}`)}};
+    else if(d.week||d.q){const w=+d.week||c.byId[d.q].week,ids=c.qs.filter(q=>q.week===w).map(q=>q.id),P=S.state().progress;c.start(d.q?[d.q,...ids.filter(i=>i!==d.q&&!P[i])]:[...ids].sort((x,y)=>!!P[x]-!!P[y]),unit(w))}};
   for(const t of c.view.querySelectorAll('details'))t.ontoggle=()=>{if(t.dataset.w){openW.set(+t.dataset.w,t.open);try{sessionStorage.setItem(WK,JSON.stringify([...openW]))}catch{}}fitMath(t)};
 }
 
@@ -148,7 +151,7 @@ export const reset=()=>{D=X=null;keepX();keepD()};
 const keepX=()=>{try{X?localStorage.setItem(XK,JSON.stringify(X)):localStorage.removeItem(XK)}catch{}};
 let tick;export const stopTick=()=>clearInterval(tick);
 export const BASE=[90,120,180],EXTRA=[0,25,50],minutes=(base,extra)=>Math.round(base*(1+extra/100));
-/** A random simulation: one question from every part of the course, up to the chosen week. The points add up to 100. */
+/** A random simulation: one question from every part of the course, up to the chosen unit. The points add up to 100. */
 export function mix(c,week=COURSE.weeks,rnd=Math.random){
   const l=[];for(const a of c.topics.archetypes){const p=c.qs.filter(q=>q.exam_archetype===a.id&&q.week<=week&&q.exam_frequency!=='low'&&!q.short);if(p.length)l.push(p[Math.floor(rnd()*p.length)].id)}
   return {qs:l,pts:share(l.length)};
@@ -165,7 +168,7 @@ export function exam(c,id){
     const now=thisWeek(c)||COURSE.weeks,set=S.state().settings,B=BASE.includes(set.base)?set.base:120,E=EXTRA.includes(set.extra)?set.extra:0;let wkTo=now;
     const seg=(k,l,v)=>`<div class="seg mins" id="${k}">${l.map(([m,t])=>`<button data-k="${k}" data-m="${m}" aria-pressed="${m===v}"><b>${t}</b></button>`).join('')}</div>`;
     view.innerHTML=`<h1>${esc(sim.label)}</h1><section class="panel tm"><p>${esc(sim.about)}${sim.qs?` <b>${sim.qs.length} שאלות, 100 נקודות.</b>`:''} בלי רמזים. לחצן „אינטואיציה” מראה את הנושא ואת הרעיון, ובסוף רואים בכמה שאלות נעזרתם בו. פותרים על דף, ובסוף מקבלים פתרון מלא לכל שאלה ונותנים לעצמכם ניקוד.</p>
-    ${X?'<p class="note">יש סימולציה אחרת פתוחה. התחלה כאן תסגור אותה.</p>':''}${sim.qs?'':`<h3>עד איזה שבוע?</h3>${seg('to',[[now,now<COURSE.weeks?`מה שנלמד (${now})`:'כל הקורס'],...(now<COURSE.weeks?[[COURSE.weeks,'כל הקורס']]:[])],now)}`}
+    ${X?'<p class="note">יש סימולציה אחרת פתוחה. התחלה כאן תסגור אותה.</p>':''}${sim.qs?'':`<h3>עד איזו יחידה?</h3>${seg('to',[[now,now<COURSE.weeks?`מה שנלמד (${now})`:'כל הקורס'],...(now<COURSE.weeks?[[COURSE.weeks,'כל הקורס']]:[])],now)}`}
     <h3>זמן בסיס</h3>${seg('base',BASE.map(m=>[m,`${m} דק׳`]),B)}<h3>תוספת זמן</h3>${seg('extra',EXTRA.map(m=>[m,m?`${m}%`:'בלי']),E)}<p class="mute" id="sum"></p><p class="note">${NOTE} משך הבחינה לא כתוב בחומרים, ולכן בוחרים אותו כאן.</p><div class="row"><button class="btn main" data-begin>להתחיל</button><a class="btn text" href="#/exam">לכל הסימולציות</a></div></section>`;
     const val=k=>+view.querySelector(`#${k} [aria-pressed=true]`).dataset.m,sum=()=>view.querySelector('#sum').textContent=`סך הכול ${minutes(val('base'),val('extra'))} דקות.`;sum();
     view.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;

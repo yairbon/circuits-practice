@@ -181,7 +181,7 @@ input[type=date]{width:100%;min-height:46px;border:1px solid var(--line);border-
 .big button{flex:1;height:100%;min-width:0;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:flex-end;justify-content:center}
 .big i{width:min(18px,84%);border-radius:3px 3px 0 0;background:var(--act);opacity:.34;min-height:3px}.big button[aria-pressed=true] i{opacity:1}
 @media(hover:hover){.big button:hover i{opacity:.7}.big button[aria-pressed=true]:hover i{opacity:1}}
-.bigax{direction:ltr;display:flex;justify-content:space-between;gap:10px;text-align:center;font-size:.875rem;color:var(--mute);padding-top:5px}
+.bigax span:first-child,.bigax span:last-child{flex:none;white-space:nowrap}.bigax{direction:ltr;display:flex;justify-content:space-between;gap:10px;text-align:center;font-size:.875rem;color:var(--mute);padding-top:5px}
 .picked{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:center;margin-top:10px}.picked p{margin:0}.picked>p{grid-column:1/-1;margin-top:4px}.picked .btn{color:var(--act)}
 .prog{display:grid;grid-template-columns:minmax(0,11.5em) 1fr 3em;gap:12px;align-items:center;width:100%;border:0;background:none;padding:6px 0;text-align:start;cursor:pointer;min-height:42px}
 .prog .n{font-variant-numeric:tabular-nums;color:var(--mute);direction:ltr;font-size:.95rem}.prog .track{grid-column:auto;height:7px}
