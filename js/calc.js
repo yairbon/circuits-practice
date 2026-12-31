@@ -26,8 +26,8 @@ function lex(s,vars){
     if(/^[-+*/^()|∠°]/.test(r)){push({k:r[0]});i++;continue}
     const w=NAMES.find(n=>r.toLowerCase().startsWith(n));
     if(w){push(w==='pi'?{k:'c',v:'pi'}:{k:'f',v:w});i+=w.length;continue}
-    const c=r[0].toLowerCase();
-    if(vars.includes(c))push({k:'v',v:c});else if(c==='e'||c==='i'||c==='j')push({k:'c',v:c==='e'?'e':'j'});
+    const c=r[0].toLowerCase(),v=[r[0],c,r[0].toUpperCase()].find(x=>vars.includes(x));
+    if(v)push({k:'v',v});else if(c==='e'||c==='i'||c==='j')push({k:'c',v:c==='e'?'e':'j'});
     else throw new Bad(/[a-z]/.test(c)?`האות ${c==='w'?'ω':r[0]} לא מוכרת בשאלה הזו.${vars.length?` המשתנה כאן הוא ${vars.map(v=>v==='w'?'ω':v).join(', ')}.`:' התשובה היא מספר.'}`:`התו ${r[0]} לא מובן לי.`);
     i++;
   }
@@ -97,7 +97,7 @@ function clean(src,f){
     s=m[1];k=PRE[m[2]]??PRE[m[2]?.toLowerCase()]??1;u=(m[2]||'')+id;
   }
   // In an expression 2e-3t may also mean 2e^(-3t), so only a plus sign or none makes it a power of ten there.
-  if(num)s=s.replace(/(\d) (?=\d{3}(?!\d))/g,'$1').replace(/(\d)e([-+]?\d+)(?![\d.]*[a-z])/gi,'$1*10^($2)');else s=s.replace(/(\d)e(\+?\d+)(?![\d.])/gi,'$1*10^($2)');
+  if(num)s=s.replace(/(\d) (?=\d{3}(?!\d))/g,'$1').replace(/(\d)e([-+]?\d+)(?![\d.]*[a-z])/gi,'$1*10^($2)');else s=s.replace(/\/\s*(\d+(?:\.\d+)?)e(\+?\d+)(?![\d.])/gi,'/($1*10^($2))').replace(/(\d)e(\+?\d+)(?![\d.])/gi,'$1*10^($2)');
   const t=s.replace(THOU,x=>x.replaceAll(',',''));
   return {l:t,point:t===s||/,\d{3},/.test(s)?null:s,vague:!num&&/\de[-+]?\d/i.test(src),k,u};
 }

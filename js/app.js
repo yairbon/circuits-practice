@@ -25,13 +25,13 @@ const lastOpen=()=>{try{const x=JSON.parse(localStorage.getItem(LK));return whol
 function keepLast(q,A){if(finished(q,A)){if(lastOpen()?.id===q.id)forget()}else if(A.hint||A.first!==null||A.tried.first.length)try{localStorage.setItem(LK,JSON.stringify({id:q.id,A,s:session}))}catch{}}
 /** Opening a question from a list starts it afresh if it was already finished, or if only a part of it was being reviewed. */
 const renew=id=>{if(tries[id]&&byId[id]&&(tries[id].only||finished(byId[id],tries[id]))){delete tries[id];if(lastOpen()?.id===id)forget()}};
-const SRC={tutorial:'תרגולים',lecture:'הרצאות',homework:'תרגילי בית'};
+const SRC={exam:'מבחנים',tutorial:'תרגולים',lecture:'הרצאות',homework:'תרגילי בית'};
 const LV={high:'חשיבות גבוהה',medium:'חשיבות בינונית',low:'חשיבות נמוכה'};
 const NEW={first:null,trap:null,mc:null,tried:{first:[],trap:[],mc:[]},shown:{},hold:null,steps:0,graded:null,ans:[],res:[],miss:0,hint:0};
 const KIND={first:'הכלי הפותח',trap:'מלכודת',solve:'פתרון'};
 const HEB='אבגדהו';
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3200)};
-const badge=(t,brief)=>`<span class="freq ${t.frequency}">${LV[t.frequency]}${brief?'':`<span class="mute">${esc(t.where)}</span>`}</span>`;
+const badge=(t,brief)=>`<span class="freq ${t.frequency}">${LV[t.frequency]}${brief?'':`<span class="mute">${esc(t.where.split(' · ')[0])}</span>`}</span>`;
 const plural=(n,one,many)=>n===1?one:`${n} ${many}`;
 const start=(ids,title)=>{if(!ids.length)return;session={ids,title};keep();ids.forEach(renew);keepTries();const h='#/q/'+ids[0];if(location.hash===h){route();scrollTo(0,0)}else location.hash=h};
 
@@ -61,7 +61,7 @@ function home(sel){
    :!did?peek('השאלה של היום',q):dueTop?`<section class="focal"><h2>השאלה של היום מאחוריך</h2><h3>${plural(due.length,'טעות אחת מחכה לחזרה','טעויות מחכות לחזרה')}</h3><p>פתרון חוזר של מה שלא יצא הוא הצעד הכי משתלם עכשיו.</p><button class="btn main" data-go="due">לחזרה</button></section>`:nq?peek('השאלה של היום מאחוריך. הבאה בתור',nq):`<section class="focal"><h2>השאלה של היום מאחוריך</h2><p>עברת על כל שאלות הליבה.</p><button class="btn main" data-go="high">סיבוב נוסף</button></section>`}
   <div class="lines">${has&&due.length&&!dueTop?`<button data-go="due"><b>${plural(due.length,'טעות אחת מחכה לחזרה','טעויות מחכות לחזרה')}</b><span>חזרה</span></button>`:''}${xm&&go?`<button data-go="last"><b>להמשיך מאיפה שעצרת</b><span>${rich(lq.title)}</span></button>`:''}${!did&&(first||xm&&!go||go&&q.id!==lq.id)?`<button data-go="one" data-id="${q.id}"><b>השאלה של היום</b><span>${rich(q.title)}</span></button>`:''}${first?'':`<button data-go="path"><b>מסלול הקורס</b><span>${nx?`${L.wk(nx)}: ${esc(nx.name)}`:'הושלם'}</span></button>`}${has?`<button data-go="high"><b>שאלות הליבה</b><span>${left.length?`נשארו ${left.length}`:'סיבוב נוסף'}</span></button>`:''}</div>
   <section><h2>מפת הקורס</h2><div class="big" id="spec">${T.map(t=>`<button data-t="${t.id}" class="${t.frequency}" aria-pressed="${t===c}" aria-label="${esc(t.name)}, ${cnt(t)} שאלות"><i style="height:${cnt(t)/top*100}%"></i></button>`).join('')}</div>
-   <div class="bigax"><span dir="rtl">${L.unit(1)}</span><span dir="rtl">כל קו הוא נושא, והגובה הוא מספר השאלות עליו בחומרי הקורס</span><span dir="rtl">${L.unit(COURSE.weeks)}</span></div>
+   <div class="bigax"><span dir="rtl">${L.unit(1)}</span><span dir="rtl">כל קו הוא נושא, והגובה הוא מספר השאלות עליו במאגר</span><span dir="rtl">${L.unit(COURSE.weeks)}</span></div>
    <div class="picked"><div><h3>${esc(c.name)}</h3><p class="mute">${L.wk(c)}. ${LV[c.frequency]}</p></div><button class="btn" data-go="topic" data-t="${c.id}" ${n?'':'disabled'}>${n?plural(n,'שאלה אחת','שאלות'):'אין שאלות'}</button><p><b>המלכודת:</b> ${rich(c.trap)}</p></div></section>
   ${has?`<section><div class="bar"><h2>ההתקדמות שלך</h2><span class="mute">${done} מתוך ${qs.length}</span></div>
    ${topics.archetypes.map(a=>{const l=qs.filter(q=>q.exam_archetype===a.id),g=l.filter(q=>P[q.id]?.last==='good').length,m=l.filter(q=>P[q.id]&&P[q.id].last!=='good').length;return `<button class="prog" data-go="arch" data-id="${a.id}"><span>${esc(a.name.split(':')[0])}</span><span class="track"><i style="width:${g/l.length*100}%"></i><i class="half" style="width:${m/l.length*100}%"></i></span><span class="n">${g+m}/${l.length}</span></button>`}).join('')}
@@ -145,7 +145,7 @@ function question(id){
   const s1=A.first!==null&&A.hold!=='first',s2=s1&&A.trap!==null&&A.hold!=='trap',N=L.total(q),all=A.steps>=N,done=q.mc?A.mc!==null:A.steps>0&&all,steps=s2&&!q.mc&&A.steps>0;
   // A finished stage folds to one line. The explanation of the latest right answer stays open until the next choice.
   const stage=(k,name,past)=>{const o=part(k);return past?`<section class="stage past"><details class="fold"><summary><span class="ic">${A.shown[k]?'•':'✓'}</span><span><b>${name}:</b> ${rich(o.options[o.answer])}</span></summary><p>${rich(o.question)}</p>${quiz(k)}</details>${A.fresh===k?`<div class="say box ok"><b>נכון.</b> ${rich(o.explanation)}</div>`:''}</section>`:`<section class="stage live"><h2>${name}</h2><p>${rich(o.question)}</p>${quiz(k)}</section>`};
-  const cur=A.first===null?'first':A.hold?null:A.trap===null?'trap':q.mc&&A.mc===null?'mc':null,last=at===session.ids.length-1,rev=!!A.only&&!!A.reviewed,drawn=!!(q.circ||q.given),clip=s1&&!s2&&!drawn||steps,ready=done&&(q.mc||A.graded)||rev;
+  const cur=A.first===null?'first':A.hold?null:A.trap===null?'trap':q.mc&&A.mc===null?'mc':null,last=at===session.ids.length-1,rev=!!A.only&&!!A.reviewed,drawn=!!(q.circ||q.given||q.circs||q.givens),clip=s1&&!s2&&!drawn||steps,ready=done&&(q.mc||A.graded)||rev;
   const clean=!['first','trap','mc'].some(k=>A.tried[k].length||A.shown[k])&&!A.missed&&(q.mc||rev||A.graded==='good');
   // Why the question went to the mistake bank, by the stages that failed now.
   const why=[...['first','trap'].filter(k=>A.tried[k].length||A.shown[k]),...(A.missed||A.tried.mc.length||A.graded&&A.graded!=='good'?['solve']:[])].map(k=>KIND[k]),when=(d=>d<=0?'היום':d===1?'מחר':`בעוד ${d} ימים`)(S.daysTo(e?.due||0));
@@ -157,14 +157,14 @@ function question(id){
   const hints=`<div class="aid">${!q.hints||done||steps||rev?'':L.hintBox(q.hints,A.hint||0)}<button class="btn text" data-help="idea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2"/></svg>אינטואיציה</button></div>`,atEnd=s2&&!q.mc;
   view.className='solve';
   view.innerHTML=`<div class="qbar"><a class="gear" href="#/practice" aria-label="סגירה, לכל השאלות"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a><ol class="steps">${[['הכלי הפותח',s1,'first'],['המלכודת',s2,'trap'],['פתרון',done,'solve']].filter(x=>!A.only||A.only.includes(x[2])).map(([t,d],i,l)=>`<li class="${d?'done':!i||l[i-1][1]?'now':''}"><span>${t}</span></li>`).join('')}</ol>${at>=0?`<span class="mute" title="${esc(session.title)}">${at+1} מתוך ${session.ids.length}</span>`:''}</div>
-  <div class="duo"><div class="qside"><section class="qhead"><h1>${rich(q.title)}</h1><div class="meta"><span>${esc(q.source.label)}</span>${L.place(q)}${badge(TD[q.topic])}</div>${A.only?`<p class="mute">חוזרים רק על מה שהשתבש: ${A.only.map(k=>KIND[k]).join(' ו')}.</p>`:''}</section>
+  <div class="duo"><div class="qside"><section class="qhead"><h1>${rich(q.title)}</h1><div class="meta"><span>${esc(q.source.label)}</span>${q.pts?`<span>${q.pts} נקודות${q.bonus?' בונוס':''}</span>`:q.bonus?'<span>שאלת בונוס</span>':''}${L.place(q)}${badge(TD[q.topic])}</div>${A.only?`<p class="mute">חוזרים רק על מה שהשתבש: ${A.only.map(k=>KIND[k]).join(' ו')}.</p>`:''}</section>
   <div class="card box body"><div class="bt ${clip&&!A.body?'clip':''}">${L.bodyOf(q)}${q.mc&&!s2?`<div class="mute" style="margin-top:10px">${q.mc.options.map((o,i)=>`<div class="box"><b>${HEB[i]}.</b> ${rich(o)}</div>`).join('')}</div>`:''}</div>${clip?`<button class="btn text" data-body aria-expanded="${!!A.body}">${A.body?'לצמצם את הנוסח':q.circ?'לנוסח ולשרטוט':'לנוסח המלא'}</button>`:''}</div></div><div class="qwork">
   ${atEnd?'':hints}${stage('first','הכלי הפותח',s1)}${s1?stage('trap','המלכודת',s2):''}
   ${rev?`<section><button class="btn text" data-whole>להמשיך לפתרון המלא</button></section>`:s2?`<section class="stage live end"><h2>${q.mc?'בחירת התשובה':'פתרון'}</h2>${atEnd?hints:''}
     ${q.check&&(!A.steps||A.res.length)?answerBox(q,A):''}
     ${q.mc?`${quiz('mc')}${done&&q.solution.length?`<h3 style="margin-top:18px">${q.full?'הפתרון המלא':'הדרך המלאה'}</h3>${q.full?L.guided(q,A)+L.why(q):`<ol class="path">${L.steps(q)}</ol>`}`:''}`:`${A.steps?L.guided(q,A):`<p${q.check?' class="or"':''}>${q.check?'או השוו לפתרון המלא, צעד אחרי צעד.':'פתרו על דף, ורק אז חשפו את הפתרון המלא, צעד אחרי צעד.'}</p>`}
       ${A.all?'':`<button class="btn text" data-step="99">${all?'לפתוח את כל הצעדים':'להראות את כל הפתרון'}</button>`}`}
-    ${done?fig(q.fig):''}${done&&!q.mc?`<div class="say box"><b>תשובה סופית</b>${para(q.answer.replace(/\$;\s+/g,"$$\n"))}</div>${L.why(q)}`:''}
+    ${done?fig(q.fig)+fig(q.fig2):''}${done&&!q.mc?`<div class="say box"><b>תשובה סופית</b>${para(q.answer.replace(/\$;\s+/g,"$$\n"))}</div>${L.why(q)}`:''}
     ${done?'':L.selfCheck(ctx,q)}${done&&q.note?`<div class="note box"><b>שימו לב:</b> ${rich(q.note)}</div>`:''}${done&&q.related?`<p class="mute box">${rich(q.related)}</p>`:''}
     ${done?`<p class="mute">${q.verified==='numeric'?'התוצאות החישוביות בשאלה נבדקו גם נומרית.':'התשובה נבדקה בגזירה ידנית.'}</p>`:''}
     ${done&&!q.mc&&!A.graded?`<h3>איך הלך?</h3><div class="grade"><button class="btn" data-g="good">פתרתי נכון</button><button class="btn" data-g="partial">חלקית</button><button class="btn" data-g="bad">טעיתי</button></div>`:''}</section>`:''}

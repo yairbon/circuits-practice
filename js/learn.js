@@ -12,8 +12,8 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math
 export const unit=w=>`${w<=COURSE.tutorials?'תרגול':'יחידה'} ${w}`,wk=x=>unit(x.week);
 /** Beside the source of a question, which for a tutorial question already names the unit. */
 export const place=q=>q.source.type==='tutorial'?'':`<span>ביחידה של ${unit(q.week).replace(/^יחידה /,'מרחב המצב, ')}</span>`;
-/** The wording of a question with its circuit and its given graph. */
-export const bodyOf=q=>rich(q.body)+circ(q.circ)+(q.given?fig(q.given):'');
+/** The wording of a question with its circuits and its given graphs. */
+export const bodyOf=q=>rich(q.body)+[q.circ,...(q.circs||[])].map(circ).join('')+[q.given,...(q.givens||[])].map(fig).join('');
 const PRI={high:'חשיבות גבוהה',medium:'חשיבות בינונית',low:'חשיבות נמוכה'},pri=t=>`<span class="pri ${t.frequency}">${PRI[t.frequency]}</span>`;
 const often=t=>esc(t.where);
 const done=t=>!!S.state().path[t.id]?.done;
@@ -153,13 +153,20 @@ let tick;export const stopTick=()=>clearInterval(tick);
 export const BASE=[90,120,180],EXTRA=[0,25,50],minutes=(base,extra)=>Math.round(base*(1+extra/100));
 /** A random simulation: one question from every part of the course, up to the chosen unit. The points add up to 100. */
 export function mix(c,week=COURSE.weeks,rnd=Math.random){
-  const l=[];for(const a of c.topics.archetypes){const p=c.qs.filter(q=>q.exam_archetype===a.id&&q.week<=week&&q.exam_frequency!=='low'&&!q.short);if(p.length)l.push(p[Math.floor(rnd()*p.length)].id)}
+  const l=[];for(const a of c.topics.archetypes){const p=c.qs.filter(q=>q.exam_archetype===a.id&&q.week<=week&&q.exam_frequency!=='low'&&!q.short&&q.source.type!=='exam');if(p.length)l.push(p[Math.floor(rnd()*p.length)].id)}
   return {qs:l,pts:share(l.length)};
 }
 export const share=n=>Array.from({length:n},(_,i)=>Math.floor(100/n)+(i<100%n?1:0));
-const NOTE='זו לא בחינה אמיתית. בתיקיית הקורס אין בחינות קודמות, ולכן הסימולציה מורכבת משאלות של התרגולים, ההרצאות ותרגילי הבית, והניקוד בה הוא חלוקה שווה שלי.';
+const NOTE='זה לא מבחן אמיתי: השאלות נאספו מחומרי הקורס, והניקוד הוא חלוקה שווה. אורך המבחן לבחירתכם.';
+/** An exam as it was given: its own length, points and question numbers. The question for the reservists is left out. */
+const LONG=180,real=(c,s)=>`מבחן אמיתי, בניקוד המקורי. משך המבחן שלוש שעות.${s.gift?' במבחן ניתנה נקודה אחת לכולם, והיא נוספת כאן לציון.':''}${c.qs.some(q=>q.bonus&&q.id.startsWith(`X${s.id}-`))?' השאלה שיועדה למשרתי מילואים לא נכללת כאן, והיא נמצאת בתרגול.':''}`;
+const count=s=>s.names?new Set(s.names.map(x=>x[0])).size:s.qs.length;
+/** What is scored one by one: whole questions, or the parts of a question that the exam graded apart. */
+const split=s=>!!s?.names&&count(s)<s.qs.length;
 /** After a redraw the keyboard goes on from the same place. */
 const onto=(v,s)=>{const e=v.querySelector(s);if(e){if(!e.matches('button'))e.tabIndex=-1;e.focus({preventScroll:true})}};
+/** A real exam gives points by part, so the score also moves one point at a time. */
+const nudge=(r,v,p)=>`<div class="grade step">${[[-1,'נקודה פחות'],[1,'נקודה יותר']].map(([k,t])=>`<button class="btn" data-r="${r}" data-st="${k}" data-p="${Math.min(p,Math.max(0,(v||0)+k))}">${t}</button>`).join(`<b>${v==null?'':v}</b>`)}</div>`;
 export function exam(c,id){
   C=c;
   const {view}=c,sim=c.topics.exams.find(e=>e.id===id)||(id==='R'?{id:'R',label:'סימולציה אקראית',about:'שאלה אחת מכל חלק של הקורס.'}:null);
@@ -167,25 +174,25 @@ export function exam(c,id){
   if(X?.id!==id||X.qs.some(q=>!c.byId[q])){
     const now=thisWeek(c)||COURSE.weeks,set=S.state().settings,B=BASE.includes(set.base)?set.base:120,E=EXTRA.includes(set.extra)?set.extra:0;let wkTo=now;
     const seg=(k,l,v)=>`<div class="seg mins" id="${k}">${l.map(([m,t])=>`<button data-k="${k}" data-m="${m}" aria-pressed="${m===v}"><b>${t}</b></button>`).join('')}</div>`;
-    view.innerHTML=`<h1>${esc(sim.label)}</h1><section class="panel tm"><p>${esc(sim.about)}${sim.qs?` <b>${sim.qs.length} שאלות, 100 נקודות.</b>`:''} בלי רמזים. לחצן „אינטואיציה” מראה את הנושא ואת הרעיון, ובסוף רואים בכמה שאלות נעזרתם בו. פותרים על דף, ובסוף מקבלים פתרון מלא לכל שאלה ונותנים לעצמכם ניקוד.</p>
+    view.innerHTML=`<h1>${esc(sim.label)}</h1><section class="panel tm"><p>${esc(sim.about)}${sim.qs?` <b>${count(sim)} שאלות${split(sim)?`, ${sim.qs.length} חלקים`:''}, 100 נקודות.</b>`:''} בלי רמזים. לחצן „אינטואיציה” מראה את הנושא ואת הרעיון, ובסוף רואים בכמה שאלות נעזרתם בו. פותרים על דף, ובסוף מקבלים פתרון מלא לכל שאלה ונותנים לעצמכם ניקוד.</p>
     ${X?'<p class="note">יש סימולציה אחרת פתוחה. התחלה כאן תסגור אותה.</p>':''}${sim.qs?'':`<h3>עד איזו יחידה?</h3>${seg('to',[[now,now<COURSE.weeks?`מה שנלמד (${now})`:'כל הקורס'],...(now<COURSE.weeks?[[COURSE.weeks,'כל הקורס']]:[])],now)}`}
-    <h3>זמן בסיס</h3>${seg('base',BASE.map(m=>[m,`${m} דק׳`]),B)}<h3>תוספת זמן</h3>${seg('extra',EXTRA.map(m=>[m,m?`${m}%`:'בלי']),E)}<p class="mute" id="sum"></p><p class="note">${NOTE} משך הבחינה לא כתוב בחומרים, ולכן בוחרים אותו כאן.</p><div class="row"><button class="btn main" data-begin>להתחיל</button><a class="btn text" href="#/exam">לכל הסימולציות</a></div></section>`;
-    const val=k=>+view.querySelector(`#${k} [aria-pressed=true]`).dataset.m,sum=()=>view.querySelector('#sum').textContent=`סך הכול ${minutes(val('base'),val('extra'))} דקות.`;sum();
+    ${sim.real?'':`<h3>זמן בסיס</h3>${seg('base',BASE.map(m=>[m,`${m} דק׳`]),B)}`}<h3>תוספת זמן</h3>${seg('extra',EXTRA.map(m=>[m,m?`${m}%`:'בלי']),E)}<p class="mute" id="sum"></p><p class="note">${sim.real?real(c,sim):NOTE}</p><div class="row"><button class="btn main" data-begin>להתחיל</button><a class="btn text" href="#/exam">לכל הסימולציות</a></div></section>`;
+    const val=k=>k==='base'&&sim.real?LONG:+view.querySelector(`#${k} [aria-pressed=true]`).dataset.m,sum=()=>view.querySelector('#sum').textContent=`סך הכול ${minutes(val('base'),val('extra'))} דקות.`;sum();
     view.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
       if(d.m){for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);if(d.k==='to')wkTo=+d.m;else S.setSetting(d.k,+d.m);sum()}
       else if('begin' in d){const m=sim.qs?{qs:sim.qs,pts:sim.pts}:mix(c,wkTo);X={id,...m,start:Date.now(),min:minutes(val('base'),val('extra')),pt:{},done:false};keepX();exam(c,id);fitMath(view);scrollTo(0,0);if(!e.detail)onto(view,'h2')}};return}
-  const l=X.qs.map((q,i)=>[String(i+1),c.byId[q],X.pts[i]]),got=l.reduce((a,[r])=>a+(X.pt[r]||0),0),left=l.filter(([r])=>X.pt[r]==null).length;
-  view.innerHTML=`<div class="clock" id="clock"><b>${esc(sim.label)}</b><span id="tm" dir="ltr"></span></div>${X.done?`<section class="panel ${left?'':'tm'}"><h1>${got} מתוך 100</h1><p>${left?`נשארו ${left===1?'שאלה אחת':`${left} שאלות`} בלי ניקוד. פתחו את הפתרון, השוו לדף שלכם ובחרו כמה קיבלתם.`:'הניקוד נשמר. שאלות שלא קיבלו ניקוד מלא נכנסו לבנק הטעויות.'}</p>${X.look?`<p class="mute">${(n=>n===1?'נעזרתם באינטואיציה בשאלה אחת.':`נעזרתם באינטואיציה ב־${n} שאלות.`)(Object.keys(X.look).length)}</p>`:''}</section>`:''}
-  ${l.map(([r,q,p])=>`<section class="panel ${c.side(q.exam_archetype)}"><div class="bar"><h2>שאלה ${r}</h2><b>${p} נקודות</b></div><div class="box">${bodyOf(q)}</div><button class="btn text" data-why="${r}">אינטואיציה</button>
-   ${X.done?`<p class="mute">${esc(q.source.label)}</p><details class="sol" ${X.op===r?'open':''} data-op="${r}"><summary>הפתרון המלא</summary>${solution(q)}</details><h3>כמה נקודות?</h3><div class="grade five">${[0,.25,.5,.75,1].map(k=>{const v=Math.round(p*k*2)/2;return `<button class="btn ${X.pt[r]===v?'main':''}" data-r="${r}" data-p="${v}">${v}</button>`}).join('')}</div>`:''}</section>`).join('')}
-  <div class="go">${X.done?left?'<button class="btn main" data-goto>לשאלה הבאה בלי ניקוד</button><button class="btn text" data-close>סגירה בלי שמירה</button>':'<button class="btn main" data-close>סיום</button>':'<button class="btn main" data-end>סיימתי, לפתרונות</button><button class="btn" data-quit>ביטול</button>'}</div>`;
+  const gift=sim.gift||0,l=X.qs.map((q,i)=>[String(i+1),c.byId[q],X.pts[i]]),got=l.reduce((a,[r])=>a+(X.pt[r]||0),gift),left=l.filter(([r])=>X.pt[r]==null).length;
+  view.innerHTML=`<div class="clock" id="clock"><b>${esc(sim.label)}</b><span id="tm" dir="ltr"></span></div>${X.done?`<section class="panel ${left?'':'tm'}"><h1>${left?'עכשיו נותנים ניקוד':`${got} מתוך 100`}</h1>${gift?'<p class="mute">כולל נקודה שניתנה לכולם.</p>':''}<p>${left?`${left===1?`${split(sim)?'נשאר חלק אחד':'נשארה שאלה אחת'}`:`נשארו ${left} ${split(sim)?'חלקים':'שאלות'}`} בלי ניקוד. עד כאן ${got===1?'נקודה אחת':`${got} נקודות`}. פתחו את הפתרון, השוו לדף שלכם ובחרו כמה קיבלתם.`:'הניקוד נשמר. שאלות שלא קיבלו ניקוד מלא נכנסו לבנק הטעויות.'}</p>${X.look?`<p class="mute">${(n=>n===1?'נעזרתם באינטואיציה בשאלה אחת.':`נעזרתם באינטואיציה ב־${n} שאלות.`)(Object.keys(X.look).length)}</p>`:''}</section>`:''}
+  ${l.map(([r,q,p])=>`<section class="panel ${c.side(q.exam_archetype)}"><div class="bar"><h2>שאלה ${sim.names?.[r-1]||r}</h2><b>${p} נקודות</b></div><div class="box">${bodyOf(q)}</div><button class="btn text" data-why="${r}">אינטואיציה</button>
+   ${X.done?`<p class="mute">${esc(q.source.label)}</p><details class="sol" ${X.op===r?'open':''} data-op="${r}"><summary>הפתרון המלא</summary>${solution(q)}</details><h3>כמה נקודות?</h3><div class="grade five">${[0,.25,.5,.75,1].map(k=>{const v=Math.round(p*k*2)/2;return `<button class="btn ${X.pt[r]===v?'main':''}" data-r="${r}" data-p="${v}">${v}</button>`}).join('')}</div>${sim.real?nudge(r,X.pt[r],p):''}`:''}</section>`).join('')}
+  <div class="go">${X.done?left?`<button class="btn main" data-goto>${split(sim)?'לחלק הבא':'לשאלה הבאה'} בלי ניקוד</button><button class="btn text" data-close>סגירה בלי שמירה</button>`:'<button class="btn main" data-close>סיום</button>':'<button class="btn main" data-end>סיימתי, לפתרונות</button><button class="btn" data-quit>ביטול</button>'}</div>`;
   const clock=()=>{const e=document.querySelector('#tm');if(!e||!X)return stopTick();const s=X.done?0:X.start+X.min*6e4-Date.now(),a=Math.abs(s)/1e3|0;e.textContent=X.done?'':`${s<0?'+':''}${a/3600|0}:${String((a/60|0)%60).padStart(2,'0')}:${String(a%60).padStart(2,'0')}`;e.className=s<0?'late':''};
   stopTick();clock();if(!X.done)tick=setInterval(clock,1000);
   view.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;let top=false;
     if(!X)return exam(c,id);
     if('goto' in d){const r=l.find(([r])=>X.pt[r]==null)[0],s=view.querySelector(`[data-r="${r}"]`).closest('section');s.tabIndex=-1;s.focus({preventScroll:true});return s.scrollIntoView({block:'start'})}
     if(d.why){if(!X.done){(X.look??={})[d.why]=1;keepX()}return c.pane('אינטואיציה',ideaHTML(c,l.find(x=>x[0]===d.why)[1]))}
-    if(d.p!=null){X.pt[d.r]=+d.p;X.op=null;if(l.every(([r])=>X.pt[r]!=null)){const s=l.reduce((a,[r])=>a+X.pt[r],0);
+    if(d.p!=null){X.pt[d.r]=+d.p;X.op=null;if(l.every(([r])=>X.pt[r]!=null)){const s=l.reduce((a,[r])=>a+X.pt[r],gift);
       // Changing a score later corrects this attempt; it is not a new one.
       if(!X.log){X.log={};X.best=S.state().exams[id]?.best||0;X.had=l.map(x=>x[1].id).filter(i=>S.state().errors[i]?.status==='open');S.saveExam(id,s,100)}else S.saveExam(id,s,100,X.best);
       for(const [r,q,p] of l){const k=X.pt[r]/p,g=k===1?'good':k>=.5?'partial':'bad',was=X.log[r];if(g===was)continue;X.log[r]=g;if(g==='good'){if(was&&!X.had.includes(q.id))S.closeError(q.id)}else if(!was||was==='good')S.logError(q.id,'solve');S.grade(q.id,g);(X.rec??={})[r]=S.recordStep(q.id,'solve',k===1,X.rec[r])||X.rec[r]}c.due()}}
@@ -194,12 +201,14 @@ export function exam(c,id){
     else{X=null;keepX();location.hash='#/exam';return}
     // The row of scores stays under the finger, also when the solution above it closes.
     const row=()=>view.querySelector(`[data-r="${d.r}"]`).getBoundingClientRect().top,was=d.p!=null&&row();
-    keepX();const y=scrollY;exam(c,id);fitMath(view);scrollTo(0,top?0:y);if(d.p!=null)scrollBy(0,row()-was);if(!e.detail)onto(view,d.p!=null?`[data-r="${d.r}"][data-p="${d.p}"]`:'h1')};
+    keepX();const y=scrollY;exam(c,id);fitMath(view);scrollTo(0,top?0:y);if(d.p!=null)scrollBy(0,row()-was);if(!e.detail)onto(view,d.p!=null?`[data-r="${d.r}"][data-${d.st?'st':'p'}="${d.st||d.p}"]`:'h1')};
   for(const t of view.querySelectorAll('details'))t.ontoggle=()=>{fitMath(t);if(t.open&&t.dataset.op)X.op=t.dataset.op};
 }
+/** What the exams looked like, and the kinds of questions that came back in them. */
+const again=c=>`<details class="others"><summary>מה חוזר במבחנים</summary><p class="box">${rich(c.topics.form)}</p>${c.topics.patterns.map(k=>`<section class="box"><h3>${rich(k.name)}</h3><p class="mute">ב־${k.n} מתוך ${c.topics.sittings} מבחנים. <a href="#/q/${k.ex}">שאלה לדוגמה</a></p><p><b>המלכודת:</b> ${rich(k.trap)}</p></section>`).join('')}</details>`;
 function examList(c){
   const E=S.state().exams;
-  c.view.innerHTML=`<h1>תרגול</h1>${modes('exam')}<p>${NOTE}</p><div class="exams">${[{id:'R',label:'סימולציה אקראית',about:'שאלה אחת מכל חלק של הקורס, אחרת בכל פעם.'},...c.topics.exams].map(e=>{const r=E[e.id];return `<a class="panel ${X?.id===e.id?'fr':'tm'}" href="#/exam/${e.id}"><h2>${esc(e.label)}</h2><span class="mute">${esc(e.about)}</span>${X?.id===e.id?'<b>פתוחה, להמשיך</b>':r?`<b>${r.score} מתוך 100</b>${r.n>1?`<span class="mute"> הטוב ביותר: ${r.best}</span>`:''}`:''}</a>`}).join('')}</div>`;c.view.className='wide';c.view.onclick=null;
+  c.view.innerHTML=`<h1>תרגול</h1>${modes('exam')}${[['מבחנים אמיתיים',`${c.topics.sittings} המבחנים של 2024 עד 2026, מהחדש לישן, עם שלוש שעות וניקוד מקורי.`,c.topics.exams.filter(e=>e.real)],['סימולציות מחומרי הקורס',NOTE,[{id:'R',label:'סימולציה אקראית',about:'שאלה אחת מכל חלק של הקורס, אחרת בכל פעם.'},...c.topics.exams.filter(e=>!e.real)]]].map(([h,p,l])=>`<h2>${h}</h2><p class="mute">${p}</p>${l[0]?.real?again(c):''}<div class="exams">${l.map(e=>{const r=E[e.id];return `<a class="panel ${X?.id===e.id?'fr':'tm'}" href="#/exam/${e.id}"><h3>${esc(e.label)}</h3><span class="mute">${e.real?`${count(e)} שאלות`:esc(e.about)}</span>${X?.id===e.id?'<b>פתוחה, להמשיך</b>':r?`<b>${r.score} מתוך 100</b>${r.n>1?`<span class="mute"> הטוב ביותר: ${r.best}</span>`:''}`:''}</a>`}).join('')}</div>`).join('')}`;c.view.className='wide';c.view.onclick=null;
 }
 /** The idea behind a question: what happens here, the topic, and the theorems it leans on. */
 export function ideaHTML(c,q){
@@ -224,4 +233,4 @@ export function guided(q,A){
 }
 export const full=(q,n=1e3)=>q.full.map(x=>{const k=Math.min(n,x.s.length);n-=k;return k>0?`<section class="part">${x.h||x.p?`<h3>${x.h?`סעיף ${x.h} `:''}${x.p?`<span class="mute">${x.p} נקודות</span>`:''}</h3>`:''}${x.plan?`<div class="plan box"><b>הרעיון</b>${para(x.plan)}</div>`:''}<ol class="sts">${x.s.slice(0,k).map(step).join('')}</ol></section>`:''}).join('');
 export const why=q=>q.solution.length?`<details class="others"><summary>תקציר לחזרה, עם הערה לכל שלב</summary><ol class="path">${steps(q)}</ol></details>`:'';
-export const solution=q=>`${q.full?full(q):`<ol class="path">${steps(q)}</ol>`}${fig(q.fig)}<div class="say box"><b>תשובה סופית</b>${para(q.answer.replace(/\$;\s+/g,"$$\n"))}</div>${q.note?`<div class="note box"><b>שימו לב:</b> ${rich(q.note)}</div>`:''}${q.full?why(q):''}`;
+export const solution=q=>`${q.full?full(q):`<ol class="path">${steps(q)}</ol>`}${fig(q.fig)}${fig(q.fig2)}<div class="say box"><b>תשובה סופית</b>${para(q.answer.replace(/\$;\s+/g,"$$\n"))}</div>${q.note?`<div class="note box"><b>שימו לב:</b> ${rich(q.note)}</div>`:''}${q.full?why(q):''}`;
